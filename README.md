@@ -44,7 +44,9 @@ gmk67ctl full-reset                    restore factory defaults and remove
   `blue`, `white`, ... — see `gmk67ctl colors`), a hex value like
   `#ff8000`, or an explicit `R,G,B`;
   `-r` = random/rainbow colour; `-b 0` turns the light off, `-s 0` freezes
-  the animation in place. Every option is optional: any omitted value keeps
+  the animation in place. The value options also accept the attached
+  form (`-ebreath` == `-e breath`). Every option is optional: any omitted
+  value keeps
   the last value set by gmk67ctl (factory defaults when nothing was set),
   so `light -b 10` only changes the brightness. `light -h` prints all
   options.
