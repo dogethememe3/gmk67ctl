@@ -1018,7 +1018,7 @@ static int cmd_restore(int perkey)
                          &direction) == 0) {
         if (cmd_light(effect, rgb, random, brightness, speed, direction))
             return 1;
-        say("restored lighting: effect=%d rgb=%d,%d,%d brightness=%d speed=%d\n",
+        say("restored lighting: effect: %d rgb: %d,%d,%d brightness: %d speed: %d\n",
             effect, rgb[0], rgb[1], rgb[2], brightness, speed);
         applied = 1;
     }
@@ -1123,7 +1123,7 @@ static void cmd_status(const char *dev)
                     const char *cn = color_name_by_rgb(pcolors[i][0],
                                                       pcolors[i][1],
                                                       pcolors[i][2]);
-                    say("  %s=#%02x%02x%02x", n ? n : "?",
+                    say("  %s: #%02x%02x%02x", n ? n : "?",
                         pcolors[i][0], pcolors[i][1], pcolors[i][2]);
                     if (cn)
                         say(" (%s)", cn);
@@ -1324,12 +1324,10 @@ int main(int argc, char **argv)
         }
         /* Omitted options fall back to the last state gmk67ctl set
          * (the keyboard cannot report its own state). */
-        int from_state = 0;
         if (effect < 0 || !have_color || !set_r || !set_b || !set_s ||
             !set_d) {
             int se, srgb[3], sr, sb, ss, sd;
             if (load_light_state(&se, srgb, &sr, &sb, &ss, &sd) == 0) {
-                from_state = 1;
                 if (effect < 0)
                     effect = se;
                 if (!have_color)
@@ -1358,9 +1356,8 @@ int main(int argc, char **argv)
                              direction);
         else
             clear_effect(); /* -e off: don't remember "off" */
-        say("light: effect=%d rgb=%d,%d,%d random=%d brightness=%d speed=%d%s\n",
-            effect, rgb[0], rgb[1], rgb[2], random, brightness, speed,
-            from_state && effect > 0 ? " (rest from state)" : "");
+        say("light: effect: %d rgb: %d,%d,%d random: %d brightness: %d speed: %d\n",
+            effect, rgb[0], rgb[1], rgb[2], random, brightness, speed);
         return 0;
     }
 
