@@ -1136,7 +1136,7 @@ static void cmd_status(const char *dev)
                 say("\n");
         }
     } else {
-        say("per-key: none set (all keys default)\n");
+        say("per-key: none set\n");
     }
 
 }
