@@ -47,7 +47,11 @@ Request a state read (best effort; no reliable decode is known).
 .TP
 .B status
 Show the device and the options last set by gmk67ctl (the keyboard cannot
-report them). Running
+report them; they are remembered in
+.I ~/.config/gmk67ctl/
+— see
+.BR FILES ).
+Running
 .B gmk67ctl
 without a command shows the same output.
 .TP
@@ -145,18 +149,28 @@ group.
 .IP \(bu 2
 Writing a keymap layer or the macro area replaces the whole table/area.
 .IP \(bu 2
-The keyboard cannot report its lighting state, so gmk67ctl remembers the
-last values set with
+The keyboard cannot report its state (lighting, per-key colours, remaps,
+macros), so gmk67ctl remembers the last values set with
+.BR light
+and
+.BR perkey
+in the plain-text files
+.I ~/.config/gmk67ctl/effect
+and
+.I ~/.config/gmk67ctl/perkey
+(see
+.BR FILES ).
+Options omitted from a
 .B light
-in
-.I ~/.config/gmk67ctl/effect ;
-options omitted from a
+call reuse the remembered values; factory defaults apply when no state
+file exists. Remap and macro settings are not tracked (they replace the
+whole table/area on the device).
+Changes made with the keyboard's own Fn keys are not visible to
+gmk67ctl: the state files go stale, and a later
 .B light
-call reuse those values (see the
-.B light
-description).
-.B reset
-clears it.
+call with omitted options will re-apply the stale values on top of
+your shortcut changes — pass all options explicitly if you mix Fn-key
+changes with gmk67ctl.
 .IP \(bu 2
 The two status LEDs next to Fn and the rotary knob are not addressable.
 .IP \(bu 2
@@ -170,9 +184,42 @@ HID raw device nodes for the keyboard.
 Example udev rule for group access.
 .TP
 .I ~/.config/gmk67ctl/effect
-Remembers the last lighting state set with
-.BR light (see
-.BR NOTES ).
+Last lighting state set with
+.BR light :
+one line of plain integers
+.B "id r g b random brightness speed direction" .
+Used to fill in options omitted from later
+.B light
+calls and shown by
+.BR status ;
+cleared by
+.BR "light \-e off"
+and
+.BR reset .
+.TP
+.I ~/.config/gmk67ctl/perkey
+Last per-key state set with
+.BR perkey :
+one
+.B "brightness N"
+line followed by one
+.B "idx r g b"
+line per custom key
+(idx is the internal key index listed by
+.BR keys ).
+Shown by
+.BR status ;
+cleared by
+.BR reset .
+Both files (and their directory) are created automatically when a
+.B light
+or
+.B perkey
+call succeeds; the directory is
+.I ~/.config/gmk67ctl/
+(or
+.I $XDG_CONFIG_HOME/gmk67ctl/
+when that variable is set).
 .SH SEE ALSO
 .BR hidraw (7),
 .BR udev (7)
