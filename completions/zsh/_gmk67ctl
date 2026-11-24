@@ -39,6 +39,7 @@ _gmk67ctl() {
             'effects:List lighting effect names/ids' \
             'colors:List preset colour names' \
             'info:Request a state read' \
+            'status:Show device, last-set effect and per-key colours' \
             'light:Set lighting effect' \
             'perkey:Set per-key colours' \
             'remap:Remap keys' \

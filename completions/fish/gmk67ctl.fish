@@ -36,6 +36,7 @@ complete -c gmk67ctl -n "__fish_use_subcommand" -f -a keys   -d "List key names 
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a effects -d "List lighting effect names/ids"
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a colors -d "List preset colour names"
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a info   -d "Request a state read"
+complete -c gmk67ctl -n "__fish_use_subcommand" -f -a status -d "Show device, last-set effect and per-key colours"
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a light  -d "Set lighting effect"
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a perkey -d "Set per-key colours"
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a remap  -d "Remap keys"

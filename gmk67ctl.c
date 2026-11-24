@@ -38,61 +38,157 @@ static void say(const char *fmt, ...)
     va_end(ap);
 }
 
-/* ---------------- effect state (host-side) ----------------
+/* ---------------- host-side state ----------------
  *
- * The keyboard exposes no read for the active lighting effect: the only
- * read command (04 f5) returns the per-key colour area, not the effect id.
- * So the last effect set via `light -e` is remembered here, letting
- * `light -c <colour>` (without -e) keep the previously set effect. */
+ * The keyboard exposes no read for anything it applies: the only read
+ * command (04 f5) returns an undecodable 36-entry region, not the
+ * per-key colour area. So gmk67ctl remembers what it last set, and
+ * `status` shows that, clearly labelled as last-set state.
+ *
+ * effect: one line "id r g b random brightness speed direction"
+ * perkey: "brightness N" then one "idx r g b" line per custom key */
 
-static void effect_state_path(char *buf, size_t n)
+static void state_path(char *buf, size_t n, const char *name)
 {
     const char *xdg = getenv("XDG_CONFIG_HOME");
     const char *home = getenv("HOME");
     if (xdg && *xdg)
-        snprintf(buf, n, "%s/gmk67ctl/effect", xdg);
+        snprintf(buf, n, "%s/gmk67ctl/%s", xdg, name);
     else
-        snprintf(buf, n, "%s/.config/gmk67ctl/effect",
-                 home && *home ? home : "/root");
+        snprintf(buf, n, "%s/.config/gmk67ctl/%s",
+                 home && *home ? home : "/root", name);
 }
 
-static int save_effect(int effect)
+static int state_write(const char *name, const char *val)
 {
-    char path[256], dir[256], val[8];
-    effect_state_path(path, sizeof path);
+    char path[300], dir[300];
+    state_path(path, sizeof path, name);
     const char *sl = strrchr(path, '/');
     snprintf(dir, sizeof dir, "%.*s", (int)(sl - path), path);
     mkdir(dir, 0755); /* EEXIST is fine */
-    int n = snprintf(val, sizeof val, "%d\n", effect);
     int f = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (f < 0)
         return -1;
+    int n = (int)strlen(val);
     int w = write(f, val, n);
     close(f);
     return w == n ? 0 : -1;
 }
 
+static int state_read(const char *name, char *buf, size_t n)
+{
+    char path[300];
+    state_path(path, sizeof path, name);
+    int f = open(path, O_RDONLY);
+    if (f < 0)
+        return -1;
+    int r = read(f, buf, n - 1);
+    close(f);
+    if (r < 0)
+        return -1;
+    buf[r] = 0;
+    return r;
+}
+
+static void state_unlink(const char *name)
+{
+    char path[300];
+    state_path(path, sizeof path, name);
+    unlink(path); /* -1 when absent, which is fine */
+}
+
+static int save_light_state(int effect, const int rgb[3], int random,
+                            int brightness, int speed, int direction)
+{
+    char val[64];
+    snprintf(val, sizeof val, "%d %d %d %d %d %d %d %d\n",
+             effect, rgb[0], rgb[1], rgb[2], random,
+             brightness, speed, direction);
+    return state_write("effect", val);
+}
+
 static void clear_effect(void)
 {
-    char path[256];
-    effect_state_path(path, sizeof path);
-    unlink(path); /* -1 when absent, which is fine */
+    state_unlink("effect");
+}
+
+/* Returns 0 on success; missing fields fall back to the light defaults.
+ * Accepts the old single-int format as well. */
+static int load_light_state(int *effect, int rgb[3], int *random,
+                            int *brightness, int *speed, int *direction)
+{
+    char buf[128] = { 0 };
+    if (state_read("effect", buf, sizeof buf) < 0)
+        return -1;
+    int v[8] = { 1, 255, 255, 255, 0, 16, 11, 0 };
+    if (sscanf(buf, "%d %d %d %d %d %d %d %d", &v[0], &v[1], &v[2],
+               &v[3], &v[4], &v[5], &v[6], &v[7]) < 1)
+        return -1;
+    if (v[0] < 1 || v[0] > 19)
+        return -1; /* normal effects only */
+    *effect = v[0];
+    for (int i = 0; i < 3; i++)
+        rgb[i] = v[1 + i];
+    *random = v[4];
+    *brightness = v[5];
+    *speed = v[6];
+    *direction = v[7];
+    return 0;
 }
 
 static int load_effect(void)
 {
-    char path[256];
-    effect_state_path(path, sizeof path);
-    int f = open(path, O_RDONLY);
-    if (f < 0)
+    int e, rgb[3], r, b, s, d;
+    if (load_light_state(&e, rgb, &r, &b, &s, &d))
         return -1;
-    char buf[16] = { 0 };
-    int n = read(f, buf, sizeof buf - 1);
-    close(f);
-    if (n <= 0)
+    return e;
+}
+
+static int save_perkey(const int colors[143][3], const int have[143],
+                       int brightness)
+{
+    char val[2048];
+    int pos = snprintf(val, sizeof val, "brightness %d\n", brightness);
+    for (int i = 0; i < 143; i++)
+        if (have[i])
+            pos += snprintf(val + pos, sizeof val - pos, "%d %d %d %d\n",
+                            i, colors[i][0], colors[i][1], colors[i][2]);
+    return state_write("perkey", val);
+}
+
+static void clear_perkey(void)
+{
+    state_unlink("perkey");
+}
+
+/* Returns the number of custom keys, or -1 when nothing was set. */
+static int load_perkey(int colors[143][3], int have[143], int *brightness)
+{
+    char buf[2048] = { 0 };
+    if (state_read("perkey", buf, sizeof buf) < 0)
         return -1;
-    int v = atoi(buf);
-    return (v >= 1 && v <= 19) ? v : -1; /* normal effects only */
+    *brightness = 15;
+    int nset = 0;
+    for (char *line = buf; *line; ) {
+        char *nl = strchr(line, '\n');
+        if (nl)
+            *nl = 0;
+        if (!strncmp(line, "brightness ", 11)) {
+            *brightness = atoi(line + 11);
+        } else {
+            int v[4];
+            if (sscanf(line, "%d %d %d %d", &v[0], &v[1], &v[2], &v[3]) == 4 &&
+                v[0] >= 0 && v[0] < 143) {
+                colors[v[0]][0] = v[1];
+                colors[v[0]][1] = v[2];
+                colors[v[0]][2] = v[3];
+                have[v[0]] = 1;
+                nset++;
+            }
+        }
+        line = nl ? nl + 1 : line + strlen(line);
+    }
+    return nset;
 }
 
 /* ---------------- device discovery ---------------- */
@@ -336,11 +432,27 @@ static int key_index(const char *name)
     return -1;
 }
 
+static const char *key_name_by_index(int idx)
+{
+    for (int i = 0; i < NKEYS; i++)
+        if (KEYS[i].idx == idx)
+            return KEYS[i].name;
+    return NULL;
+}
+
 static const struct effect_def *effect_by_name(const char *name)
 {
     for (int i = 0; i < NEFFECTS; i++)
         if (!strcasecmp(EFFECTS[i].name, name))
             return &EFFECTS[i];
+    return NULL;
+}
+
+static const char *effect_name_by_id(int id)
+{
+    for (int i = 0; i < NEFFECTS; i++)
+        if (EFFECTS[i].id == id)
+            return EFFECTS[i].name;
     return NULL;
 }
 
@@ -772,28 +884,97 @@ static int cmd_reset(void)
     return cmd_macro(slots, texts, delays, 1);
 }
 
-static int cmd_info(void)
+/* The one read the keyboard offers: 04 f5 + 9 pages = the 576-byte
+ * per-key colour area (144 slots x [index, r, g, b]; slot 143 is the
+ * aa 55 trailer, not a key). No effect/layer/macro reads exist. */
+static int read_perkey_area(uint8_t area[576])
 {
-    /* best-effort read: the vendor app polls 04 f5 + 9 pages */
     if (txn_begin())
         return 1;
     uint8_t hdr[] = { 0x04, 0xf5, 0, 0, 0, 0, 0, 0, 9 };
     if (send(hdr, 9))
         return 1;
-    uint8_t pages[9][RS];
     for (int i = 0; i < 9; i++)
-        if (report_get(pages[i]))
+        if (report_get(&area[i * RS]))
             return 1;
-    if (txn_end())
+    return txn_end();
+}
+
+static int cmd_info(void)
+{
+    /* best-effort read: the vendor app polls 04 f5 + 9 pages */
+    uint8_t area[576];
+    if (read_perkey_area(area))
         return 1;
     say("state read (best effort, no reliable decode known):\n");
     for (int i = 0; i < 9; i++) {
         say("page %d:", i);
         for (int j = 0; j < 16; j++)
-            say(" %02x", pages[i][j]);
+            say(" %02x", area[i * RS + j]);
         say("\n");
     }
     return 0;
+}
+
+static void cmd_status(const char *dev)
+{
+    for_each_hidraw(cb_hidraw);
+    if (dev) {
+        say("device: %s\n", dev);
+    } else {
+        int shown = 0;
+        for (int i = 0; i < g_ndevs; i++)
+            if (g_devs[i].iface == 0) {
+                if (g_devs[i].product[0])
+                    say("device: %s (%s)\n", g_devs[i].path,
+                        g_devs[i].product);
+                else
+                    say("device: %s\n", g_devs[i].path);
+                shown = 1;
+                break;
+            }
+        if (!shown)
+            say("device: none found\n");
+    }
+
+    /* The keyboard cannot report the applied options (no effect, layer,
+     * macro or per-key read exists), so this is what gmk67ctl last set. */
+    int e, rgb[3], random, brightness, speed, direction;
+    if (load_light_state(&e, rgb, &random, &brightness, &speed,
+                         &direction) == 0) {
+        say("effect: %s (%d)  [last set with `light`; the keyboard "
+            "cannot report it]\n", effect_name_by_id(e), e);
+        say("  colour: %d,%d,%d%s  brightness: %d  speed: %d  "
+            "direction: %d\n", rgb[0], rgb[1], rgb[2],
+            random ? "  random" : "", brightness, speed, direction);
+    } else {
+        say("effect: none set (factory default is 'static')\n");
+    }
+
+    int pcolors[143][3] = { 0 }, phave[143] = { 0 }, pb = 15;
+    int nset = load_perkey(pcolors, phave, &pb);
+    if (nset > 0) {
+        say("perkey: %d key(s) custom, brightness %d  [last set with "
+            "`perkey`]\n", nset, pb);
+        if (nset <= 16) {
+            int col = 0;
+            for (int i = 0; i < 143; i++)
+                if (phave[i]) {
+                    const char *n = key_name_by_index(i);
+                    say("  %s=#%02x%02x%02x", n ? n : "?",
+                        pcolors[i][0], pcolors[i][1], pcolors[i][2]);
+                    if (++col % 4 == 0)
+                        say("\n");
+                }
+            if (col % 4)
+                say("\n");
+        }
+    } else {
+        say("perkey: none set (all keys default)\n");
+    }
+
+    say("remap:  not readable from the keyboard (not tracked)\n");
+    say("macro:  not readable from the keyboard (not tracked)\n");
 }
 
 /* ---------------- main ---------------- */
@@ -815,6 +996,9 @@ static void usage(void)
         "  effects                       list lighting effect names/ids\n"
         "  colors                        list preset colour names\n"
         "  info                          request a state read (best effort)\n"
+        "  status                        show device and the options last\n"
+        "                                set by gmk67ctl (the keyboard\n"
+        "                                cannot report them)\n"
         "\n"
         "  light [-e <effect>] [-c R,G,B|name] [-r] [-b <1-16>] [-s <1-16>] [-d <0-3>]\n"
         "          set lighting effect; -c takes a name (see `colors`) or R,G,B;\n"
@@ -888,6 +1072,11 @@ int main(int argc, char **argv)
         return 0;
     }
 
+    if (!strcmp(cmd, "status")) {
+        cmd_status(dev);
+        return 0;
+    }
+
     fd = open_keyboard(dev);
     if (fd < 0)
         return 1;
@@ -951,7 +1140,8 @@ int main(int argc, char **argv)
         if (cmd_light(effect, rgb, random, brightness, speed, direction))
             return 1;
         if (effect >= 1)
-            save_effect(effect);
+            save_light_state(effect, rgb, random, brightness, speed,
+                             direction);
         else
             clear_effect(); /* -e off: don't remember "off" */
         say("light: effect=%d rgb=%d,%d,%d random=%d brightness=%d speed=%d%s\n",
@@ -1007,6 +1197,7 @@ int main(int argc, char **argv)
         if (brightness > 16) brightness = 16;
         if (cmd_perkey(colors, have, brightness))
             return 1;
+        save_perkey(colors, have, brightness);
         say("perkey: saved and switched to per-key mode\n");
         return 0;
     }
@@ -1094,8 +1285,10 @@ int main(int argc, char **argv)
 
     if (!strcmp(cmd, "reset")) {
         int rc = cmd_reset();
-        if (!rc)
-            clear_effect(); /* keyboard back to factory defaults */
+        if (!rc) {
+            clear_effect();  /* keyboard back to factory defaults */
+            clear_perkey();
+        }
         return rc;
     }
 
