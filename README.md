@@ -133,8 +133,6 @@ then re-login). Without the rule, run the tool with `sudo`.
   colours and key→key remapping all work. Media-key entries and macro
   bindings are accepted by the device (writes succeed) but the firmware
   ignores them on both layers — the tool prints a note when you write them.
-  For media keys, an OS-level tool such as `input-remapper` works around
-  this.
 - In Windows mode, `Fn+1..12` emits media events (screen brightness,
   volume, ...) instead of F-keys; the macOS-mode switch fixes the F-keys
   but breaks the modifier keys. An OS-level workaround is
