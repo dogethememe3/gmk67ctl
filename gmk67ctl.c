@@ -97,6 +97,17 @@ static void state_unlink(const char *name)
     unlink(path); /* -1 when absent, which is fine */
 }
 
+/* Remove the config directory, best effort (only succeeds when empty). */
+static void state_rmdir(void)
+{
+    char path[300];
+    state_path(path, sizeof path, ".");
+    size_t len = strlen(path);
+    if (len >= 2 && path[len - 1] == '.' && path[len - 2] == '/')
+        path[len - 2] = 0;
+    rmdir(path);
+}
+
 static int save_light_state(int effect, const int rgb[3], int random,
                             int brightness, int speed, int direction)
 {
@@ -622,6 +633,8 @@ static void cmd_help(const char *cmd)
             "-k <key>=macro:<slot>\n");
     } else if (!strcmp(cmd, "reset")) {
         puts("gmk67ctl reset [--per-key]\n\n  Restore the default keymap, clear all macros, and reset the\n  lighting to factory defaults (static white). Saved state in\n  ~/.config/gmk67ctl/ is kept; use `restore` to re-apply it.\n\n  --per-key           only clear the per-key colours: the per-key area on the keyboard (and exit per-key mode) plus the saved per-key state; keymaps, macros and the effect state are untouched\n  -h, --help          show this help");
+    } else if (!strcmp(cmd, "full-reset")) {
+        puts("gmk67ctl full-reset\n\n  Same as `reset`, but also removes all saved state in\n  ~/.config/gmk67ctl/ (effect and per-key state files and their\n  directory), so the status output goes back to \"none set\".\n\n  -h, --help          show this help");
     } else if (!strcmp(cmd, "restore")) {
         puts("gmk67ctl restore [--per-key]\n\n  Re-apply the last lighting state saved in\n  ~/.config/gmk67ctl/ to the keyboard.\n\n  --per-key           also restore per-key colours, applied last so the\n  keyboard ends up in per-key mode\n  -h, --help          show this help");
     }
@@ -1173,6 +1186,8 @@ static void usage(void)
         "                                --per-key only clears the per-key\n"
         "                                colours (keyboard and saved\n"
         "                                state)\n"
+        "  full-reset                    same as `reset`, plus remove all\n"
+        "                                saved state in ~/.config/gmk67ctl/\n"
         "  restore [--per-key]           re-apply the last lighting state\n"
         "                                saved in ~/.config/gmk67ctl/;\n"
         "                                --per-key also restores per-key\n"
@@ -1190,7 +1205,8 @@ static int is_command(const char *c)
     return !strcmp(c, "list") || !strcmp(c, "keys") || !strcmp(c, "effects") ||
            !strcmp(c, "colors") || !strcmp(c, "info") ||
            !strcmp(c, "light") || !strcmp(c, "per-key") || !strcmp(c, "remap") ||
-           !strcmp(c, "macro") || !strcmp(c, "reset") || !strcmp(c, "restore");
+           !strcmp(c, "macro") || !strcmp(c, "reset") ||
+           !strcmp(c, "full-reset") || !strcmp(c, "restore");
 }
 
 int main(int argc, char **argv)
@@ -1522,6 +1538,20 @@ int main(int argc, char **argv)
             return 0;
         }
         return cmd_reset();
+    }
+
+    if (!strcmp(cmd, "full-reset")) {
+        if (i < argc) {
+            fprintf(stderr, "bad full-reset option %s\n", argv[i]);
+            return 1;
+        }
+        if (cmd_reset())
+            return 1;
+        state_unlink("effect");
+        state_unlink("perkey");
+        state_rmdir();
+        say("full-reset: saved state in ~/.config/gmk67ctl/ removed\n");
+        return 0;
     }
 
     if (!strcmp(cmd, "restore")) {

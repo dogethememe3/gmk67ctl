@@ -138,6 +138,16 @@ is kept, so
 .B restore
 can re-apply it afterwards.
 .TP
+.B full-reset
+Same as
+.BR reset ,
+but also removes all saved state in
+.I ~/.config/gmk67ctl/
+(the effect and per-key state files and their directory), so the
+status output (bare
+.B gmk67ctl
+) goes back to "none set".
+.TP
 .B restore
 Re-apply the last lighting state saved in
 .I ~/.config/gmk67ctl/effect

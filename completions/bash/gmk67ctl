@@ -25,7 +25,7 @@ _gmk67ctl() {
             return 0
         fi
         COMPREPLY=( $(compgen -W \
-            "list keys effects colors info light per-key remap macro reset restore \
+            "list keys effects colors info light per-key remap macro reset full-reset restore \
             -d -q --quiet -h --help" -- "$cur") )
         return 0
     fi

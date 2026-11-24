@@ -35,6 +35,8 @@ gmk67ctl reset [--per-key]              restore default keymap, macros and light
                                         (keyboard and saved state)
 gmk67ctl restore [--per-key]            re-apply last saved lighting state;
                                         --per-key also restores per-key colours
+gmk67ctl full-reset                    restore factory defaults and remove
+                                        all saved state in ~/.config/gmk67ctl/
 ```
 
 - `light`: effects are `static`, `breath`, `spectrum`, `ripples`, ...
@@ -57,6 +59,9 @@ gmk67ctl restore [--per-key]            re-apply last saved lighting state;
   whole table — unlisted keys return to their default function.
 - `macro`: text macros (`hello {ENTER} world`); slots are assigned in order.
   Bind one with `remap -k <key>=macro:<slot>`.
+- `full-reset`: same as `reset`, but also removes all saved state in
+  ~/.config/gmk67ctl/ (state files and their directory), so the status
+  output goes back to "none set".
 - `-d /dev/hidrawN`: open a specific device instead of auto-detect.
 - `-h` / `--help`: show usage (before the command name).
 - `-q` / `--quiet`: suppress informational output (summaries, progress,

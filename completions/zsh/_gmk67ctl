@@ -46,6 +46,7 @@ _gmk67ctl() {
             'remap:Remap keys' \
             'macro:Write text macros' \
             'reset:Restore defaults, clear macros' \
+            'full-reset:Restore factory defaults and remove all saved state' \
             'restore:Re-apply last saved lighting state'
         ;;
     arg)
