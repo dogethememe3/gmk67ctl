@@ -10,6 +10,11 @@ BASHDIR = $(SHARE)/bash-completion/completions
 ZSHDIR  = $(SHARE)/zsh/site-functions
 FISHDIR = $(SHARE)/fish/vendor_completions.d
 
+# Only install completions for shells that are actually present.
+HAVE_BASH := $(shell command -v bash 2>/dev/null)
+HAVE_ZSH  := $(shell command -v zsh 2>/dev/null)
+HAVE_FISH := $(shell command -v fish 2>/dev/null)
+
 .PHONY: all install uninstall clean
 
 all: gmk67ctl
@@ -22,10 +27,15 @@ install: gmk67ctl gmk67ctl.1
 	install -m 755 gmk67ctl $(BINDIR)/gmk67ctl
 	install -d $(MAN1DIR)
 	install -m 644 gmk67ctl.1 $(MAN1DIR)/gmk67ctl.1
-	install -d $(BASHDIR) $(ZSHDIR) $(FISHDIR)
-	install -m 644 completions/bash/gmk67ctl $(BASHDIR)/gmk67ctl
-	install -m 644 completions/zsh/_gmk67ctl $(ZSHDIR)/_gmk67ctl
-	install -m 644 completions/fish/gmk67ctl.fish $(FISHDIR)/gmk67ctl.fish
+	@if [ -n "$(HAVE_BASH)" ]; then \
+		install -d $(BASHDIR) && install -m 644 completions/bash/gmk67ctl $(BASHDIR)/gmk67ctl; \
+	fi
+	@if [ -n "$(HAVE_ZSH)" ]; then \
+		install -d $(ZSHDIR) && install -m 644 completions/zsh/_gmk67ctl $(ZSHDIR)/_gmk67ctl; \
+	fi
+	@if [ -n "$(HAVE_FISH)" ]; then \
+		install -d $(FISHDIR) && install -m 644 completions/fish/gmk67ctl.fish $(FISHDIR)/gmk67ctl.fish; \
+	fi
 
 uninstall:
 	rm -f $(BINDIR)/gmk67ctl
