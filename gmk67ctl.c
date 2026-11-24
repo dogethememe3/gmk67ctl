@@ -696,8 +696,8 @@ static void usage(void)
         "  effects                       list lighting effect names/ids\n"
         "  info                          request a state read (best effort)\n"
         "\n"
-        "  light -e <effect> [-c R,G,B] [-r] [-b <1-16>] [-s <1-16>] [-d <0-3>]\n"
-        "          set lighting effect; -r = random/rainbow colour\n"
+        "  light [-e <effect>] [-c R,G,B] [-r] [-b <1-16>] [-s <1-16>] [-d <0-3>]\n"
+        "          set lighting effect; -c alone = static colour; -r = random\n"
         "\n"
         "  perkey -k <key>=R,G,B ... [--all R,G,B] [--brightness <1-16>]\n"
         "          set per-key colours and switch to per-key mode\n"
@@ -750,6 +750,7 @@ int main(int argc, char **argv)
     if (!strcmp(cmd, "light")) {
         int effect = -1, rgb[3] = { 255, 255, 255 }, random = 0;
         int brightness = 16, speed = 11, direction = 0;
+        int have_color = 0;
         while (i < argc) {
             if (!strcmp(argv[i], "-e")) {
                 const char *v = argv[++i];
@@ -767,6 +768,7 @@ int main(int argc, char **argv)
             } else if (!strcmp(argv[i], "-c")) {
                 if (parse_color(argv[++i], rgb))
                     return 1;
+                have_color = 1;
             } else if (!strcmp(argv[i], "-r"))
                 random = 1;
             else if (!strcmp(argv[i], "-b"))
@@ -782,8 +784,11 @@ int main(int argc, char **argv)
             i++;
         }
         if (effect < 0) {
-            fprintf(stderr, "light needs -e <effect>\n");
-            return 1;
+            if (!have_color) {
+                fprintf(stderr, "light needs -e <effect> or -c R,G,B\n");
+                return 1;
+            }
+            effect = 1; /* -c alone = static/solid colour */
         }
         if (brightness < 1) brightness = 1;
         if (brightness > 16) brightness = 16;

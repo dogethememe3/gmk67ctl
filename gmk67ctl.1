@@ -33,10 +33,13 @@ List lighting effect names and ids.
 .B info
 Request a state read (best effort; no reliable decode is known).
 .TP
-.BI light " \-e " effect " [ \-c " R,G,B " ] [ \-r ] [ \-b " 1\-16 " ] [ \-s " 1\-16 " ] [ \-d " 0\-3 ]
+.BI light " [ \-e " effect " ] [ \-c " R,G,B " ] [ \-r ] [ \-b " 1\-16 " ] [ \-s " 1\-16 " ] [ \-d " 0\-3 ]
 Set the lighting effect.
 .B \-c
-sets the RGB colour (default 255,255,255),
+sets the RGB colour (default 255,255,255); given without
+.B \-e
+the effect defaults to
+.BR static .
 .B \-r
 uses random/rainbow colour,
 .B \-b
@@ -75,6 +78,9 @@ Restore default keymaps (top and Fn layers) and clear all macros.
 .TP
 Lighting effect (breathing blue):
 .B gmk67ctl light \-e breath \-c 0,200,255 \-b 12 \-s 8
+.TP
+Solid colour (static effect is implied):
+.B gmk67ctl light \-c 255,0,0
 .TP
 Per-key colours:
 .B gmk67ctl perkey \-k esc=255,0,0 \-k enter=0,0,255 \-\-all 40,40,40
