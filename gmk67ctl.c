@@ -1007,7 +1007,7 @@ static void cmd_status(const char *dev)
 
 static void usage(void)
 {
-    fprintf(stderr,
+    puts(
         "gmk67ctl - Zuoya GMK67 (05ac:024f) CLI control\n"
         "\n"
         "usage: gmk67ctl [options] command\n"
@@ -1015,6 +1015,7 @@ static void usage(void)
         "options:\n"
         "  -d /dev/hidrawN   open this device instead of auto-detect\n"
         "  -q, --quiet       suppress informational output (anywhere; errors shown)\n"
+        "  -h, --help        show this help\n"
         "\n"
         "commands:\n"
         "  list                          list detected devices\n"
@@ -1052,7 +1053,14 @@ static void usage(void)
         "  remembers the last values set with `light` in\n"
         "  ~/.config/gmk67ctl/effect; options omitted from a `light` call\n"
         "  reuse them. `reset` clears it.\n");
-    exit(1);
+}
+
+static int is_command(const char *c)
+{
+    return !strcmp(c, "list") || !strcmp(c, "keys") || !strcmp(c, "effects") ||
+           !strcmp(c, "colors") || !strcmp(c, "status") || !strcmp(c, "info") ||
+           !strcmp(c, "light") || !strcmp(c, "perkey") || !strcmp(c, "remap") ||
+           !strcmp(c, "macro") || !strcmp(c, "reset");
 }
 
 int main(int argc, char **argv)
@@ -1070,20 +1078,33 @@ int main(int argc, char **argv)
     }
     argc = w;
 
-    // -d <device> stays a leading global flag: it must precede the command
-    // (light's own -d means direction).
+    // -d <device> and -h/--help stay leading global flags: they must
+    // precede the command (light's own -d means direction).
     int i = 1;
-    while (i < argc && !strcmp(argv[i], "-d")) {
-        if (i + 1 >= argc)
+    while (i < argc) {
+        if (!strcmp(argv[i], "-d")) {
+            if (i + 1 >= argc) {
+                fprintf(stderr, "-d needs a device path (e.g. /dev/hidraw1)\n");
+                return 1;
+            }
+            dev = argv[i + 1];
+            i += 2;
+        } else if (!strcmp(argv[i], "-h") || !strcmp(argv[i], "--help")) {
             usage();
-        dev = argv[i + 1];
-        i += 2;
+            return 0;
+        } else
+            break;
     }
     if (i >= argc) {
         cmd_status(dev); /* no command: show status */
         return 0;
     }
     const char *cmd = argv[i++];
+
+    if (!is_command(cmd)) {
+        fprintf(stderr, "unknown command '%s' (try gmk67ctl --help)\n", cmd);
+        return 1;
+    }
 
     if (!strcmp(cmd, "list")) {
         cmd_list();
@@ -1343,6 +1364,5 @@ int main(int argc, char **argv)
         return rc;
     }
 
-    usage();
-    return 1;
+    return 1; /* unreachable: validated by is_command() */
 }

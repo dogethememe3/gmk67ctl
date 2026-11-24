@@ -8,6 +8,7 @@ gmk67ctl \- CLI control for the Zuoya GMK67 keyboard (USB 05ac:024f)
 .RI [ options ]
 .TP
 .RI [ \-q " | " \-\-quiet ]
+.RI [ \-h " | " \-\-help ]
 .SH DESCRIPTION
 .B gmk67ctl
 controls the Zuoya GMK67 mechanical keyboard over wired USB, without any
@@ -25,6 +26,9 @@ Open this device instead of auto-detecting.
 .B \-q , \-\-quiet
 Suppress informational output (summaries, progress, lists). Errors and
 warnings are still printed. May be given before or after the command name.
+.TP
+.B \-h , \-\-help
+Show usage and exit. Must precede the command name.
 .SH COMMANDS
 .TP
 .B list

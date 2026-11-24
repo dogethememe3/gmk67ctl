@@ -26,7 +26,7 @@ _gmk67ctl() {
         fi
         COMPREPLY=( $(compgen -W \
             "list keys effects colors info status light perkey remap macro reset \
-             -d -q --quiet" -- "$cur") )
+            -d -q --quiet -h --help" -- "$cur") )
         return 0
     fi
 

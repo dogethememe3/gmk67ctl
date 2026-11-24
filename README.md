@@ -55,6 +55,7 @@ gmk67ctl reset                         restore default keymap, clear macros
   keyboard cannot report its own state); also shown when gmk67ctl is run
   without a command.
 - `-d /dev/hidrawN`: open a specific device instead of auto-detect.
+- `-h` / `--help`: show usage (before the command name).
 - `-q` / `--quiet`: suppress informational output (summaries, progress,
   lists); errors and warnings are still printed. Accepted anywhere on the
   command line.

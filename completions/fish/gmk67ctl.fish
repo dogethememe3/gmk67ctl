@@ -46,6 +46,7 @@ complete -c gmk67ctl -n "__fish_use_subcommand" -f -a reset  -d "Restore default
 # global flags
 complete -c gmk67ctl -s d -l device -d "Open this device" -r -a "(__fish_complete_path /dev/hidraw*)"
 complete -c gmk67ctl -f -s q -l quiet  -d "Suppress informational output"
+complete -c gmk67ctl -f -s h -l help   -d "Show usage"
 
 # light
 # -r (require-parameter) on every value-taking option: fish only completes the

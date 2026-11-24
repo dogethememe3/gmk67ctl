@@ -28,6 +28,8 @@ _gmk67ctl() {
         '-d[open this device]:device:_files -g /dev/hidraw*' \
         '-q[suppress informational output]' \
         '--quiet[suppress informational output]' \
+        '-h[show usage]' \
+        '--help[show usage]' \
         '1: :->cmd' \
         '*: :->arg' || return
 
