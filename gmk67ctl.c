@@ -1,0 +1,904 @@
+/* gmk67ctl - CLI control for the Zuoya GMK67 keyboard (USB 05ac:024f) on Linux.
+ *
+ * Protocol reverse-engineered from the vendor driver traffic by
+ * bitten-security/zuoya-gmk67 and yasasgit/gmk67-openrgb, and verified on
+ * hardware. Transport: 64-byte HID feature reports (no report id) on
+ * interface 0; every command is SET_REPORT followed by GET_REPORT (the
+ * reply echoes the command). Wired USB only.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
+#include <unistd.h>
+#include <fcntl.h>
+#include <errno.h>
+#include <dirent.h>
+#include <ctype.h>
+#include <sys/ioctl.h>
+#include <linux/hidraw.h>
+
+#define VID 0x05ac
+#define PID 0x024f
+#define RS 64
+
+static int fd = -1;
+
+/* ---------------- device discovery ---------------- */
+
+struct found_dev {
+    char path[64];
+    char product[64];
+    int iface;
+};
+static struct found_dev g_devs[16];
+static int g_ndevs = 0;
+
+static void cb_hidraw(const char *name, int iface)
+{
+    if (g_ndevs < 16) {
+        snprintf(g_devs[g_ndevs].path, sizeof g_devs[0].path,
+                 "/dev/%s", name);
+        g_devs[g_ndevs].iface = iface;
+        char prod_path[300], prod[64] = { 0 };
+        snprintf(prod_path, sizeof prod_path,
+                 "/sys/class/hidraw/%s/device/product", name);
+        int pfd = open(prod_path, O_RDONLY);
+        int pn = pfd >= 0 ? read(pfd, prod, sizeof prod - 1) : -1;
+        if (pfd >= 0)
+            close(pfd);
+        if (pn > 0) {
+            if (prod[pn - 1] == '\n')
+                prod[pn - 1] = 0;
+            else
+                prod[pn] = 0;
+        }
+        snprintf(g_devs[g_ndevs].product, sizeof g_devs[0].product,
+                 "%s", prod);
+        g_ndevs++;
+    }
+}
+
+static void for_each_hidraw(void (*cb)(const char *name, int iface))
+{
+    DIR *d = opendir("/sys/class/hidraw");
+    if (!d)
+        return;
+    struct dirent *e;
+    while ((e = readdir(d))) {
+        if (strncmp(e->d_name, "hidraw", 6))
+            continue;
+        char link[256], target[256];
+        snprintf(link, sizeof link, "/sys/class/hidraw/%s/device", e->d_name);
+        int n = readlink(link, target, sizeof target - 1);
+        if (n < 0)
+            continue;
+        target[n] = 0;
+        const char *p = strrchr(target, '/');
+        p = p ? p + 1 : target;
+        int bus, ven, prod, iface;
+        if (sscanf(p, "%x:%x:%x.%d", &bus, &ven, &prod, &iface) == 4 &&
+            ven == VID && prod == PID)
+            cb(e->d_name, iface);
+    }
+    closedir(d);
+}
+
+static int open_keyboard(const char *forced)
+{
+    if (forced) {
+        fd = open(forced, O_RDWR);
+        return fd;
+    }
+    for_each_hidraw(cb_hidraw);
+    for (int i = 0; i < g_ndevs; i++)
+        if (g_devs[i].iface == 0) {
+            if (strcasestr(g_devs[i].product, "dongle"))
+                fprintf(stderr,
+                        "warning: %s is the 2.4G dongle; it does not "
+                        "accept vendor reports (use the USB cable)\n",
+                        g_devs[i].path);
+            fd = open(g_devs[i].path, O_RDWR);
+            if (fd >= 0)
+                fprintf(stderr, "opened %s\n", g_devs[i].path);
+            return fd;
+        }
+    if (g_ndevs > 0) {
+        fd = open(g_devs[0].path, O_RDWR);
+        return fd;
+    }
+    fprintf(stderr, "no GMK67 (05ac:024f) found\n");
+    return -1;
+}
+
+/* ---------------- transport ---------------- */
+
+static int report_set(const uint8_t r[RS])
+{
+    uint8_t buf[RS + 1];
+    buf[0] = 0; /* report id */
+    memcpy(buf + 1, r, RS);
+    if (ioctl(fd, HIDIOCSFEATURE(RS + 1), buf) < 0) {
+        fprintf(stderr, "SFEATURE: %s\n", strerror(errno));
+        return -1;
+    }
+    return 0;
+}
+
+static int report_get(uint8_t r[RS])
+{
+    uint8_t buf[RS + 1];
+    memset(buf, 0, sizeof buf);
+    buf[0] = 0;
+    if (ioctl(fd, HIDIOCGFEATURE(RS + 1), buf) < 0) {
+        fprintf(stderr, "GFEATURE: %s\n", strerror(errno));
+        return -1;
+    }
+    memcpy(r, buf + 1, RS);
+    return 0;
+}
+
+static int send(const uint8_t payload[], int len)
+{
+    uint8_t buf[RS] = { 0 };
+    memcpy(buf, payload, len);
+    if (report_set(buf))
+        return -1;
+    usleep(30000);
+    uint8_t resp[RS];
+    return report_get(resp); /* reply echoes the command; content ignored */
+}
+
+static int txn_begin(void) { uint8_t b[] = { 0x04, 0x18 }; return send(b, 2); }
+static int txn_end(void)   { uint8_t e[] = { 0x04, 0xf0 }; return send(e, 2); }
+
+/* ---------------- tables ---------------- */
+
+static const struct { const char *name; int idx; } KEYS[] = {
+    { "esc", 1 },
+    { "1", 20 }, { "2", 21 }, { "3", 22 }, { "4", 23 }, { "5", 24 },
+    { "6", 25 }, { "7", 26 }, { "8", 27 }, { "9", 28 }, { "0", 29 },
+    { "-", 30 }, { "=", 31 }, { "backspace", 103 },
+    { "tab", 37 },
+    { "q", 38 }, { "w", 39 }, { "e", 40 }, { "r", 41 }, { "t", 42 },
+    { "y", 43 }, { "u", 44 }, { "i", 45 }, { "o", 46 }, { "p", 47 },
+    { "[", 48 }, { "]", 49 }, { "\\", 67 }, { "del", 119 },
+    { "caps", 55 },
+    { "a", 56 }, { "s", 57 }, { "d", 58 }, { "f", 59 }, { "g", 60 },
+    { "h", 61 }, { "j", 62 }, { "k", 63 }, { "l", 64 }, { ";", 65 },
+    { "'", 66 }, { "enter", 85 }, { "pgup", 118 },
+    { "lshift", 73 },
+    { "z", 74 }, { "x", 75 }, { "c", 76 }, { "v", 77 }, { "b", 78 },
+    { "n", 79 }, { "m", 80 }, { ",", 81 }, { ".", 82 }, { "/", 83 },
+    { "rshift", 84 }, { "up", 101 }, { "pgdn", 121 },
+    { "lctrl", 91 }, { "win", 92 }, { "lalt", 93 }, { "space", 94 },
+    { "ralt", 95 }, { "fn", 96 },
+    { "left", 99 }, { "down", 100 }, { "right", 102 },
+};
+static const int NKEYS = sizeof KEYS / sizeof KEYS[0];
+
+struct effect_def { const char *name; int id; };
+static const struct effect_def EFFECTS[] = {
+    { "static", 1 }, { "single-on", 2 }, { "single-off", 3 },
+    { "glittering", 4 }, { "falling", 5 }, { "colourful", 6 },
+    { "breath", 7 }, { "spectrum", 8 }, { "outward", 9 },
+    { "scrolling", 10 }, { "rolling", 11 }, { "rotating", 12 },
+    { "explode", 13 }, { "launch", 14 }, { "ripples", 15 },
+    { "flowing", 16 }, { "pulsating", 17 }, { "tilt", 18 },
+    { "shuttle", 19 }, { "off", 0 },
+};
+static const int NEFFECTS = sizeof EFFECTS / sizeof EFFECTS[0];
+
+/* HID usages for remap targets (same set the vendor app offers) */
+struct usage_def { const char *name; int usage; int media; };
+static const struct usage_def USAGES[] = {
+    { "esc", 0x29, 0 }, { "tab", 0x2b, 0 }, { "enter", 0x28, 0 },
+    { "space", 0x2c, 0 }, { "backspace", 0x2a, 0 }, { "delete", 0x4c, 0 },
+    { "insert", 0x49, 0 }, { "home", 0x4a, 0 }, { "end", 0x4d, 0 },
+    { "pgup", 0x4b, 0 }, { "pgdn", 0x4e, 0 }, { "printscreen", 0x46, 0 },
+    { "scrolllock", 0x47, 0 }, { "pause", 0x48, 0 }, { "caps", 0x39, 0 },
+    { "up", 0x52, 0 }, { "down", 0x51, 0 }, { "left", 0x50, 0 },
+    { "right", 0x4f, 0 },
+    { "lctrl", 0xe0, 0 }, { "lshift", 0xe1, 0 }, { "lalt", 0xe2, 0 },
+    { "win", 0xe3, 0 }, { "rctrl", 0xe4, 0 }, { "rshift", 0xe5, 0 },
+    { "ralt", 0xe6, 0 }, { "menu", 0x65, 0 },
+    { "f1", 0x3a, 0 }, { "f2", 0x3b, 0 }, { "f3", 0x3c, 0 }, { "f4", 0x3d, 0 },
+    { "f5", 0x3e, 0 }, { "f6", 0x3f, 0 }, { "f7", 0x40, 0 }, { "f8", 0x41, 0 },
+    { "f9", 0x42, 0 }, { "f10", 0x43, 0 }, { "f11", 0x44, 0 }, { "f12", 0x45, 0 },
+    { "volup", 0xe9, 1 }, { "voldown", 0xea, 1 }, { "mute", 0xe2, 1 },
+    { "playpause", 0xcd, 1 }, { "stop", 0xb7, 1 },
+    { "prev", 0xb6, 1 }, { "next", 0xb5, 1 }, { "calc", 0x192, 1 },
+    { "email", 0x18a, 1 }, { "mediaplayer", 0x183, 1 },
+    { "browserhome", 0x223, 1 }, { "browserrefresh", 0x227, 1 },
+    { "browserstop", 0x226, 1 }, { "browserback", 0x224, 1 },
+    { "browserforward", 0x225, 1 }, { "favorites", 0x22a, 1 },
+    { "search", 0x221, 1 },
+    { "a", 0x04, 0 }, { "b", 0x05, 0 }, { "c", 0x06, 0 }, { "d", 0x07, 0 },
+    { "e", 0x08, 0 }, { "f", 0x09, 0 }, { "g", 0x0a, 0 }, { "h", 0x0b, 0 },
+    { "i", 0x0c, 0 }, { "j", 0x0d, 0 }, { "k", 0x0e, 0 }, { "l", 0x0f, 0 },
+    { "m", 0x10, 0 }, { "n", 0x11, 0 }, { "o", 0x12, 0 }, { "p", 0x13, 0 },
+    { "q", 0x14, 0 }, { "r", 0x15, 0 }, { "s", 0x16, 0 }, { "t", 0x17, 0 },
+    { "u", 0x18, 0 }, { "v", 0x19, 0 }, { "w", 0x1a, 0 }, { "x", 0x1b, 0 },
+    { "y", 0x1c, 0 }, { "z", 0x1d, 0 },
+    { "1", 0x1e, 0 }, { "2", 0x1f, 0 }, { "3", 0x20, 0 }, { "4", 0x21, 0 },
+    { "5", 0x22, 0 }, { "6", 0x23, 0 }, { "7", 0x24, 0 }, { "8", 0x25, 0 },
+    { "9", 0x26, 0 }, { "0", 0x27, 0 },
+};
+static const int NUSAGES = sizeof USAGES / sizeof USAGES[0];
+
+static int any(const int a[], int n)
+{
+    for (int i = 0; i < n; i++)
+        if (a[i])
+            return 1;
+    return 0;
+}
+
+static int key_index(const char *name)
+{
+    for (int i = 0; i < NKEYS; i++)
+        if (!strcasecmp(KEYS[i].name, name))
+            return KEYS[i].idx;
+    return -1;
+}
+
+static const struct effect_def *effect_by_name(const char *name)
+{
+    for (int i = 0; i < NEFFECTS; i++)
+        if (!strcasecmp(EFFECTS[i].name, name))
+            return &EFFECTS[i];
+    return NULL;
+}
+
+static const struct usage_def *usage_by_name(const char *name)
+{
+    for (int i = 0; i < NUSAGES; i++)
+        if (!strcasecmp(USAGES[i].name, name))
+            return &USAGES[i];
+    return NULL;
+}
+
+/* ---------------- commands ---------------- */
+
+static void cmd_list(void)
+{
+    for_each_hidraw(cb_hidraw);
+    if (!g_ndevs) {
+        printf("no GMK67 devices found\n");
+        return;
+    }
+    for (int i = 0; i < g_ndevs; i++)
+        printf("%s  (interface %d%s%s)\n", g_devs[i].path, g_devs[i].iface,
+               g_devs[i].iface == 0 ? ", vendor channel" : "",
+               g_devs[i].product[0] ? " - " : "");
+    if (g_ndevs)
+        for (int i = 0; i < g_ndevs; i++)
+            printf("      %s\n", g_devs[i].product);
+}
+
+static void cmd_keys(void)
+{
+    for (int i = 0; i < NKEYS; i++)
+        printf("%-10s %d\n", KEYS[i].name, KEYS[i].idx);
+}
+
+static void cmd_effects(void)
+{
+    for (int i = 0; i < NEFFECTS; i++)
+        printf("%-10s %d\n", EFFECTS[i].name, EFFECTS[i].id);
+    printf("%-10s 0x80  (per-key custom mode)\n", "perkey");
+}
+
+static int cmd_light(int effect, int rgb[3], int random, int brightness,
+                     int speed, int direction)
+{
+    uint8_t page[RS] = { 0 };
+    page[0] = effect;
+    page[1] = rgb[0];
+    page[2] = rgb[1];
+    page[3] = rgb[2];
+    page[8] = random ? 1 : 0;
+    page[9] = brightness;   /* 1..16 */
+    page[10] = speed;       /* 1..16 */
+    page[11] = direction;
+    page[14] = 0xaa;
+    page[15] = 0x55;
+
+    if (txn_begin())
+        return 1;
+    uint8_t hdr[] = { 0x04, 0x13, 0, 0, 0, 0, 0, 0, 1 };
+    if (send(hdr, 9))
+        return 1;
+    if (send(page, RS))
+        return 1;
+    return txn_end();
+}
+
+static int parse_color(const char *s, int rgb[3])
+{
+    if (sscanf(s, "%d,%d,%d", &rgb[0], &rgb[1], &rgb[2]) != 3)
+        return -1;
+    for (int i = 0; i < 3; i++)
+        if (rgb[i] < 0 || rgb[i] > 255)
+            return -1;
+    return 0;
+}
+
+/* perkey: -k key=R,G,B (repeatable), --all R,G,B */
+static int cmd_perkey(int colors[143][3], int have[143], int brightness)
+{
+    uint8_t area[576] = { 0 };
+    for (int i = 0; i < 143; i++)
+        if (have[i]) {
+            area[i * 4] = (uint8_t)i;
+            area[i * 4 + 1] = colors[i][0];
+            area[i * 4 + 2] = colors[i][1];
+            area[i * 4 + 3] = colors[i][2];
+        }
+    area[574] = 0xaa;
+    area[575] = 0x55;
+
+    if (txn_begin())
+        return 1;
+    uint8_t hdr[] = { 0x04, 0x23, 0, 0, 0, 0, 0, 0, 9 };
+    if (send(hdr, 9))
+        return 1;
+    for (int i = 0; i < 9; i++)
+        if (send(&area[i * RS], RS))
+            return 1;
+    if (txn_end())
+        return 1;
+
+    /* switch to per-key custom mode (0x80) */
+    if (txn_begin())
+        return 1;
+    uint8_t hdr2[] = { 0x04, 0x13, 0, 0, 0, 0, 0, 0, 1 };
+    if (send(hdr2, 9))
+        return 1;
+    uint8_t page[RS] = { 0 };
+    page[0] = 0x80;
+    page[8] = 1;
+    page[9] = brightness;
+    page[10] = 0x0f;
+    page[14] = 0xaa;
+    page[15] = 0x55;
+    if (send(page, RS))
+        return 1;
+    return txn_end();
+}
+
+static void fill_table(uint8_t table[576], int idx, uint8_t type,
+                       uint8_t a, uint8_t b)
+{
+    table[idx * 4] = type;
+    table[idx * 4 + 1] = a;
+    table[idx * 4 + 2] = b;
+    table[idx * 4 + 3] = 0;
+}
+
+/* remap: -l top|fn, -k key=target (repeatable)
+ * target: key name | media name | macro:N | none
+ * NOTE: writing a layer table replaces the whole table; unlisted keys
+ * go back to default. */
+static int write_layer(int cmd_byte, uint8_t table[576])
+{
+    table[574] = 0xaa;
+    table[575] = 0x55;
+    if (txn_begin())
+        return 1;
+    uint8_t hdr[9] = { 0x04, (uint8_t)cmd_byte, 0, 0, 0, 0, 0, 0, 9 };
+    if (send(hdr, 9))
+        return 1;
+    for (int i = 0; i < 9; i++)
+        if (send(&table[i * RS], RS))
+            return 1;
+    return txn_end();
+}
+
+static int cmd_remap(int fn_layer, const char *pairs[])
+{
+    uint8_t table[576] = { 0 };
+    for (int p = 0; p < 256; p++) {
+        const char *eq = strchr(pairs[p], '=');
+        if (!eq)
+            continue;
+        char key[32];
+        snprintf(key, sizeof key, "%.*s", (int)(eq - pairs[p]), pairs[p]);
+        int idx = key_index(key);
+        if (idx < 0) {
+            fprintf(stderr, "unknown key '%s' (see: gmk67ctl keys)\n", key);
+            return 1;
+        }
+        const char *target = eq + 1;
+        if (!strcasecmp(target, "none")) {
+            /* leave zeroed = default */
+            continue;
+        }
+        if (!strncasecmp(target, "macro:", 6)) {
+            int slot = atoi(target + 6);
+            if (slot < 0 || slot > 199) {
+                fprintf(stderr, "macro slot out of range\n");
+                return 1;
+            }
+            fill_table(table, idx, 6, 0, (uint8_t)slot);
+            continue;
+        }
+        const struct usage_def *u =
+            usage_by_name(target);
+        if (u) {
+            if (u->media)
+                fill_table(table, idx, 3, (uint8_t)(u->usage & 0xff),
+                           (uint8_t)(u->usage >> 8));
+            else
+                fill_table(table, idx, 2, 0, (uint8_t)u->usage);
+        } else {
+            fprintf(stderr, "unknown target '%s' (key, media, macro:N)\n",
+                    target);
+            return 1;
+        }
+    }
+    return write_layer(fn_layer ? 0x27 : 0x11, table);
+}
+
+/* ---- macros ----
+ * 576-byte area: bytes 0..399 = 200 u16 LE offsets (slot -> body),
+ * bodies start at 400, end before the aa 55 trailer (174 bytes total).
+ * Body: [n_items, 0 x 9] then items: event [usage, 0xb0 down / 0x30 up],
+ * delay [lo, hi, 0, 0x50, 0, 0] ms; events and delays must alternate. */
+
+#define MACRO_BASE 400
+#define MACRO_END 574
+#define MIN_DELAY 10
+
+static int text_to_events(const char *text, uint8_t ev[1024][2], int *n)
+{
+    *n = 0;
+    int i = 0;
+    const char *T = text;
+    while (T[i]) {
+        unsigned char ch = T[i];
+        int usage = 0, shift = 0;
+        if (ch == '{') {
+            const char *c = strchr(T + i + 1, '}');
+            if (c) {
+                char name[32];
+                int len = (int)(c - T - i - 1);
+                if (len >= 0 && len < (int)sizeof name) {
+                    for (int k = 0; k < len; k++)
+                        name[k] = toupper((unsigned char)T[i + 1 + k]);
+                    name[len] = 0;
+                    static const struct { const char *n; int u; } SP[] = {
+                        { "ENTER", 0x28 }, { "TAB", 0x2b }, { "ESC", 0x29 },
+                        { "BACKSPACE", 0x2a }, { "SPACE", 0x2c },
+                        { "DEL", 0x4c }, { "UP", 0x52 }, { "DOWN", 0x51 },
+                        { "LEFT", 0x50 }, { "RIGHT", 0x4f },
+                        { "CTRL", 0xe0 }, { "SHIFT", 0xe1 }, { "ALT", 0xe2 },
+                        { "WIN", 0xe3 },
+                    };
+                    for (int k = 0; k < 14; k++)
+                        if (!strcmp(name, SP[k].n)) {
+                            usage = SP[k].u;
+                            i = (int)(c - T) + 1;
+                            goto tap;
+                        }
+                }
+            }
+            fprintf(stderr, "bad macro token at '%s'\n", T + i);
+            return -1;
+        }
+        if (ch >= 'a' && ch <= 'z') {
+            usage = 0x04 + (ch - 'a');
+            shift = 0;
+        } else if (ch >= 'A' && ch <= 'Z') {
+            usage = 0x04 + (ch - 'A');
+            shift = 1;
+        } else if (ch >= '1' && ch <= '9')
+            usage = 0x1e + (ch - '1');
+        else if (ch == '0')
+            usage = 0x27;
+        else {
+            static const struct { char c; int u; int sh; } P[] = {
+                { ' ', 0x2c, 0 }, { '-', 0x2d, 0 }, { '=', 0x2e, 0 },
+                { '[', 0x2f, 0 }, { ']', 0x30, 0 }, { '\\', 0x31, 0 },
+                { ';', 0x33, 0 }, { '\'', 0x34, 0 }, { '`', 0x35, 0 },
+                { ',', 0x36, 0 }, { '.', 0x37, 0 }, { '/', 0x38, 0 },
+                { '!', 0x1e, 1 }, { '@', 0x1f, 1 }, { '#', 0x20, 1 },
+                { '$', 0x21, 1 }, { '%', 0x22, 1 }, { '^', 0x23, 1 },
+                { '&', 0x24, 1 }, { '*', 0x26, 1 }, { '(', 0x27, 1 },
+                { ')', 0x27, 1 }, { '_', 0x2d, 1 }, { '+', 0x2e, 1 },
+                { '{', 0x2f, 1 }, { '}', 0x30, 1 }, { '|', 0x31, 1 },
+                { ':', 0x33, 1 }, { '"', 0x34, 1 }, { '~', 0x35, 1 },
+                { '<', 0x36, 1 }, { '>', 0x37, 1 }, { '?', 0x38, 1 },
+            };
+            int found = 0;
+            for (int k = 0; k < 33; k++)
+                if (P[k].c == ch) {
+                    usage = P[k].u;
+                    shift = P[k].sh;
+                    found = 1;
+                    break;
+                }
+            if (!found) {
+                fprintf(stderr, "can't encode char '%c' in macro\n", ch);
+                return -1;
+            }
+        }
+tap:
+        if (*n + 4 > 1024) {
+            fprintf(stderr, "macro too long\n");
+            return -1;
+        }
+        if (shift) {
+            ev[(*n)++][0] = 0xe1; ev[(*n) - 1][1] = 0xb0;
+        }
+        ev[(*n)++][0] = usage; ev[(*n) - 1][1] = 0xb0;
+        ev[(*n)++][0] = usage; ev[(*n) - 1][1] = 0x30;
+        if (shift) {
+            ev[(*n)++][0] = 0xe1; ev[(*n) - 1][1] = 0x30;
+        }
+        i++;
+    }
+    return 0;
+}
+
+static int build_macro_area(uint8_t area[576], int slots[64],
+                           const char *texts[64], int delays[64], int nslots)
+{
+    memset(area, 0, 576);
+    int pos = MACRO_BASE;
+    for (int s = 0; s < nslots; s++) {
+        uint8_t ev[1024][2];
+        int n;
+        if (text_to_events(texts[s], ev, &n))
+            return -1;
+        int items = 0, len = 10;
+        for (int k = 0; k < n; k++) {
+            if (k) {
+                len += 6;
+                items++;
+            }
+            len += 2;
+            items++;
+        }
+        if (items > 255) {
+            fprintf(stderr, "macro %d: too many items\n", s);
+            return -1;
+        }
+        if (pos + len > MACRO_END) {
+            fprintf(stderr, "macro space full (174 bytes)\n");
+            return -1;
+        }
+        area[slots[s] * 2] = pos & 0xff;
+        area[slots[s] * 2 + 1] = (pos >> 8) & 0xff;
+        area[pos] = (uint8_t)items;
+        pos++;
+        for (int k = 0; k < n; k++) {
+            if (k) {
+                int d = delays[s] > MIN_DELAY ? delays[s] : MIN_DELAY;
+                area[pos++] = d & 0xff;
+                area[pos++] = (d >> 8) & 0xff;
+                area[pos++] = 0;
+                area[pos++] = 0x50;
+                area[pos++] = 0;
+                area[pos++] = 0;
+            }
+            area[pos++] = ev[k][0];
+            area[pos++] = ev[k][1];
+        }
+    }
+    area[574] = 0xaa;
+    area[575] = 0x55;
+    return 0;
+}
+
+static int cmd_macro(int slots[64], const char *texts[64], int delays[64],
+                     int nslots)
+{
+    uint8_t area[576];
+    if (build_macro_area(area, slots, texts, delays, nslots))
+        return 1;
+    if (send((const uint8_t[]){ 0x04, 0x19 }, 2))
+        return 1;
+    uint8_t hdr[] = { 0x04, 0x15, 0, 0, 0, 0, 0, 0, 9 };
+    if (send(hdr, 9))
+        return 1;
+    for (int i = 0; i < 9; i++)
+        if (send(&area[i * RS], RS))
+            return 1;
+    return send((const uint8_t[]){ 0x04, 0x02 }, 2);
+}
+
+static int cmd_reset(void)
+{
+    uint8_t zero[576] = { 0 };
+    fprintf(stderr, "resetting keymap layers and macros to defaults...\n");
+    if (write_layer(0x11, zero))
+        return 1;
+    if (write_layer(0x27, zero))
+        return 1;
+    int slots[64] = { 0 };
+    const char *texts[64] = { "" };
+    int delays[64] = { 0 };
+    return cmd_macro(slots, texts, delays, 1);
+}
+
+static int cmd_info(void)
+{
+    /* best-effort read: the vendor app polls 04 f5 + 9 pages */
+    if (txn_begin())
+        return 1;
+    uint8_t hdr[] = { 0x04, 0xf5, 0, 0, 0, 0, 0, 0, 9 };
+    if (send(hdr, 9))
+        return 1;
+    uint8_t pages[9][RS];
+    for (int i = 0; i < 9; i++)
+        if (report_get(pages[i]))
+            return 1;
+    if (txn_end())
+        return 1;
+    printf("state read (best effort, no reliable decode known):\n");
+    for (int i = 0; i < 9; i++) {
+        printf("page %d:", i);
+        for (int j = 0; j < 16; j++)
+            printf(" %02x", pages[i][j]);
+        printf("\n");
+    }
+    return 0;
+}
+
+/* ---------------- main ---------------- */
+
+static void usage(void)
+{
+    fprintf(stderr,
+        "gmk67ctl - Zuoya GMK67 (05ac:024f) CLI control\n"
+        "\n"
+        "usage: gmk67ctl [options] command\n"
+        "\n"
+        "options:\n"
+        "  -d /dev/hidrawN   open this device instead of auto-detect\n"
+        "\n"
+        "commands:\n"
+        "  list                          list detected devices\n"
+        "  keys                          list key names and light indices\n"
+        "  effects                       list lighting effect names/ids\n"
+        "  info                          request a state read (best effort)\n"
+        "\n"
+        "  light -e <effect> [-c R,G,B] [-r] [-b <1-16>] [-s <1-16>] [-d <0-3>]\n"
+        "          set lighting effect; -r = random/rainbow colour\n"
+        "\n"
+        "  perkey -k <key>=R,G,B ... [--all R,G,B] [--brightness <1-16>]\n"
+        "          set per-key colours and switch to per-key mode\n"
+        "\n"
+        "  remap -l <top|fn> -k <key>=<target> ...\n"
+        "          target: key name, media name, macro:<slot>, or none\n"
+        "          NOTE: replaces the whole layer table; unlisted keys\n"
+        "          return to their default function\n"
+        "\n"
+        "  macro -k <key> -t '<text>' [-d <ms>] ...   (repeat -k/-t pairs)\n"
+        "          text macros: letters/digits/symbols + {ENTER} {TAB} etc.\n"
+        "          slots are assigned 0..n-1 in order; replaces all macros\n"
+        "\n"
+        "  reset                         restore default keymap and clear macros\n");
+    exit(1);
+}
+
+int main(int argc, char **argv)
+{
+    const char *dev = NULL;
+    int i = 1;
+    while (i < argc && argv[i][0] == '-' && argv[i][1] == 'd') {
+        dev = argv[i + 1];
+        i += 2;
+    }
+    if (i >= argc)
+        usage();
+    const char *cmd = argv[i++];
+
+    if (!strcmp(cmd, "list")) {
+        cmd_list();
+        return 0;
+    }
+    if (!strcmp(cmd, "keys")) {
+        cmd_keys();
+        return 0;
+    }
+    if (!strcmp(cmd, "effects")) {
+        cmd_effects();
+        return 0;
+    }
+
+    fd = open_keyboard(dev);
+    if (fd < 0)
+        return 1;
+
+    if (!strcmp(cmd, "info"))
+        return cmd_info();
+
+    if (!strcmp(cmd, "light")) {
+        int effect = -1, rgb[3] = { 255, 255, 255 }, random = 0;
+        int brightness = 16, speed = 11, direction = 0;
+        while (i < argc) {
+            if (!strcmp(argv[i], "-e")) {
+                const char *v = argv[++i];
+                if (isdigit((unsigned char)v[0]))
+                    effect = atoi(v);
+                else {
+                    const struct effect_def *e =
+                        effect_by_name(v);
+                    if (!e) {
+                        fprintf(stderr, "unknown effect '%s'\n", v);
+                        return 1;
+                    }
+                    effect = e->id;
+                }
+            } else if (!strcmp(argv[i], "-c")) {
+                if (parse_color(argv[++i], rgb))
+                    return 1;
+            } else if (!strcmp(argv[i], "-r"))
+                random = 1;
+            else if (!strcmp(argv[i], "-b"))
+                brightness = atoi(argv[++i]);
+            else if (!strcmp(argv[i], "-s"))
+                speed = atoi(argv[++i]);
+            else if (!strcmp(argv[i], "-d"))
+                direction = atoi(argv[++i]);
+            else {
+                fprintf(stderr, "bad light option %s\n", argv[i]);
+                return 1;
+            }
+            i++;
+        }
+        if (effect < 0) {
+            fprintf(stderr, "light needs -e <effect>\n");
+            return 1;
+        }
+        if (brightness < 1) brightness = 1;
+        if (brightness > 16) brightness = 16;
+        if (speed < 1) speed = 1;
+        if (speed > 16) speed = 16;
+        if (cmd_light(effect, rgb, random, brightness, speed, direction))
+            return 1;
+        printf("light: effect=%d rgb=%d,%d,%d random=%d brightness=%d speed=%d\n",
+               effect, rgb[0], rgb[1], rgb[2], random, brightness, speed);
+        return 0;
+    }
+
+    if (!strcmp(cmd, "perkey")) {
+        int colors[143][3] = { 0 }, have[143] = { 0 };
+        int brightness = 15;
+        while (i < argc) {
+            if (!strcmp(argv[i], "-k")) {
+                const char *v = argv[++i];
+                const char *eq = strchr(v, '=');
+                if (!eq) {
+                    fprintf(stderr, "-k needs key=R,G,B\n");
+                    return 1;
+                }
+                char key[32];
+                snprintf(key, sizeof key, "%.*s", (int)(eq - v), v);
+                int idx = key_index(key);
+                if (idx < 0) {
+                    fprintf(stderr, "unknown key '%s'\n", key);
+                    return 1;
+                }
+                int c[3];
+                if (parse_color(eq + 1, c))
+                    return 1;
+                memcpy(colors[idx], c, sizeof c);
+                have[idx] = 1;
+            } else if (!strcmp(argv[i], "--all")) {
+                int c[3];
+                if (parse_color(argv[++i], c))
+                    return 1;
+                for (int k = 0; k < NKEYS; k++) {
+                    memcpy(colors[KEYS[k].idx], c, sizeof c);
+                    have[KEYS[k].idx] = 1;
+                }
+            } else if (!strcmp(argv[i], "--brightness"))
+                brightness = atoi(argv[++i]);
+            else {
+                fprintf(stderr, "bad perkey option %s\n", argv[i]);
+                return 1;
+            }
+            i++;
+        }
+        if (!any(have, 143)) {
+            fprintf(stderr, "perkey needs at least one -k key=R,G,B or --all\n");
+            return 1;
+        }
+        if (brightness < 1) brightness = 1;
+        if (brightness > 16) brightness = 16;
+        if (cmd_perkey(colors, have, brightness))
+            return 1;
+        printf("perkey: saved and switched to per-key mode\n");
+        return 0;
+    }
+
+    if (!strcmp(cmd, "remap")) {
+        int fn_layer = 0;
+        const char *pairs[256];
+        int np = 0;
+        while (i < argc) {
+            if (!strcmp(argv[i], "-l")) {
+                const char *v = argv[++i];
+                if (!strcasecmp(v, "fn"))
+                    fn_layer = 1;
+                else if (!strcasecmp(v, "top"))
+                    fn_layer = 0;
+                else {
+                    fprintf(stderr, "-l needs top|fn\n");
+                    return 1;
+                }
+            } else if (!strcmp(argv[i], "-k")) {
+                if (np < 256)
+                    pairs[np++] = argv[++i];
+            } else {
+                fprintf(stderr, "bad remap option %s\n", argv[i]);
+                return 1;
+            }
+            i++;
+        }
+        if (!np) {
+            fprintf(stderr, "remap needs -k key=target\n");
+            return 1;
+        }
+        if (cmd_remap(fn_layer, pairs))
+            return 1;
+        printf("remap: %s layer written (%d entries)\n",
+               fn_layer ? "fn" : "top", np);
+        return 0;
+    }
+
+    if (!strcmp(cmd, "macro")) {
+        int slots[64] = { 0 }, delays[64] = { 0 }, nslots = 0;
+        const char *texts[64] = { 0 };
+        while (i < argc) {
+            if (!strcmp(argv[i], "-k")) {
+                const char *k = argv[++i];
+                if (key_index(k) < 0) {
+                    fprintf(stderr, "unknown key '%s'\n", k);
+                    return 1;
+                }
+                /* -t must follow */
+                if (i + 2 >= argc || strcmp(argv[i + 1], "-t")) {
+                    fprintf(stderr, "-k needs a following -t '<text>'\n");
+                    return 1;
+                }
+                if (nslots < 64) {
+                    slots[nslots] = nslots;
+                    texts[nslots] = argv[i + 2];
+                    delays[nslots] = 0;
+                    nslots++;
+                }
+                i += 2;
+            } else if (!strcmp(argv[i], "-t")) {
+                fprintf(stderr, "-t must follow -k\n");
+                return 1;
+            } else if (!strcmp(argv[i], "-d")) {
+                if (nslots)
+                    delays[nslots - 1] = atoi(argv[++i]);
+            } else {
+                fprintf(stderr, "bad macro option %s\n", argv[i]);
+                return 1;
+            }
+            i++;
+        }
+        if (!nslots) {
+            fprintf(stderr, "macro needs -k <key> -t '<text>'\n");
+            return 1;
+        }
+        if (cmd_macro(slots, texts, delays, nslots))
+            return 1;
+        printf("macro: %d macro(s) written (slots 0..%d)\n", nslots,
+               nslots - 1);
+        printf("bind a key with: gmk67ctl remap -l top -k <key>=macro:<slot>\n");
+        return 0;
+    }
+
+    if (!strcmp(cmd, "reset"))
+        return cmd_reset();
+
+    usage();
+    return 1;
+}
