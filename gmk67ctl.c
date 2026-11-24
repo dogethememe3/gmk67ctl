@@ -488,7 +488,7 @@ static void cmd_effects(void)
 }
 
 /* Preset colours — the vendor app palette (what FN+-> cycles through).
-   -c accepts one of these names or an explicit R,G,B. */
+   -c accepts one of these names, #RRGGBB, or an explicit R,G,B. */
 struct color_def { const char *name; int rgb[3]; };
 static const struct color_def COLORS[] = {
     { "red",     { 255,   0,   0 } },  /* #ff0000 */
@@ -549,10 +549,10 @@ static int cmd_light(int effect, int rgb[3], int random, int brightness,
 static void light_help(void)
 {
     puts(
-        "gmk67ctl light [-e <effect>] [-c R,G,B|name] [-r] [-b <0-16>] [-s <0-16>] [-d <0-3>]\n"
+        "gmk67ctl light [-e <effect>] [-c R,G,B|#RRGGBB|name] [-r] [-b <0-16>] [-s <0-16>] [-d <0-3>]\n"
         "\n"
         "  -e <effect>   effect name or id (see `gmk67ctl effects`); `off` turns the light off\n"
-        "  -c <colour>   preset name (see `gmk67ctl colors`) or R,G,B\n"
+        "  -c <colour>   preset name (see `gmk67ctl colors`), #RRGGBB, or R,G,B\n"
         "  -r            random/rainbow colour\n"
         "  -b <0-16>     brightness; 0 turns the light off\n"
         "  -s <0-16>     speed; 0 freezes the animation\n"
@@ -572,6 +572,23 @@ static int parse_color(const char *s, int rgb[3])
         rgb[2] = c->rgb[2];
         return 0;
     }
+    if (s[0] == '#') {
+        const char *h = s + 1;
+        size_t n = strlen(h);
+        unsigned int r, g, b;
+        if (n == 6 && sscanf(h, "%02x%02x%02x", &r, &g, &b) == 3) {
+            rgb[0] = r;
+            rgb[1] = g;
+            rgb[2] = b;
+            return 0;
+        }
+        if (n == 3 && sscanf(h, "%1x%1x%1x", &r, &g, &b) == 3) {
+            rgb[0] = r * 17;
+            rgb[1] = g * 17;
+            rgb[2] = b * 17;
+            return 0;
+        }
+    }
     if (sscanf(s, "%d,%d,%d", &rgb[0], &rgb[1], &rgb[2]) != 3)
         goto bad;
     for (int i = 0; i < 3; i++)
@@ -579,11 +596,11 @@ static int parse_color(const char *s, int rgb[3])
             goto bad;
     return 0;
 bad:
-    fprintf(stderr, "bad colour '%s' (use R,G,B or a name from `gmk67ctl colors`)\n", s);
+    fprintf(stderr, "bad colour '%s' (use R,G,B, #RRGGBB, or a name from `gmk67ctl colors`)\n", s);
     return -1;
 }
 
-/* perkey: -k key=R,G,B|name (repeatable), --all R,G,B|name */
+/* perkey: -k key=R,G,B|#RRGGBB|name (repeatable), --all R,G,B|#RRGGBB|name */
 static int cmd_perkey(int colors[143][3], int have[143], int brightness)
 {
     uint8_t area[576] = { 0 };
@@ -1010,13 +1027,13 @@ static void usage(void)
         "                                cannot report them); also shown\n"
         "                                when run without a command\n"
         "\n"
-        "  light [-e <effect>] [-c R,G,B|name] [-r] [-b <0-16>] [-s <0-16>] [-d <0-3>] [-h]\n"
-        "          set lighting; -c takes a name (see `colors`) or R,G,B;\n"
+        "  light [-e <effect>] [-c R,G,B|#RRGGBB|name] [-r] [-b <0-16>] [-s <0-16>] [-d <0-3>] [-h]\n"
+        "          set lighting; -c takes a name (see `colors`), #RRGGBB, or R,G,B;\n"
         "          -b 0 turns the light off, -s 0 freezes the animation;\n"
         "          any option omitted keeps the last value set by gmk67ctl\n"
         "          (factory defaults when none)\n"
         "\n"
-        "  perkey -k <key>=R,G,B|name ... [--all R,G,B|name] [--brightness <0-16>]\n"
+        "  perkey -k <key>=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name] [--brightness <0-16>]\n"
         "          set per-key colours and switch to per-key mode\n"
         "\n"
         "  remap -l <top|fn> -k <key>=<target> ...\n"
@@ -1192,7 +1209,7 @@ int main(int argc, char **argv)
                 const char *v = argv[++i];
                 const char *eq = strchr(v, '=');
                 if (!eq) {
-                    fprintf(stderr, "-k needs key=R,G,B|name\n");
+                    fprintf(stderr, "-k needs key=R,G,B|#RRGGBB|name\n");
                     return 1;
                 }
                 char key[32];
@@ -1224,7 +1241,7 @@ int main(int argc, char **argv)
             i++;
         }
         if (!any(have, 143)) {
-            fprintf(stderr, "perkey needs at least one -k key=R,G,B|name or --all\n");
+            fprintf(stderr, "perkey needs at least one -k key=R,G,B|#RRGGBB|name or --all\n");
             return 1;
         }
         if (brightness < 0) brightness = 0;

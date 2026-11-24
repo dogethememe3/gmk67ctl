@@ -51,12 +51,14 @@ report them). Running
 .B gmk67ctl
 without a command shows the same output.
 .TP
-.BI light " [ \-e " effect " ] [ \-c " R,G,B|name " ] [ \-r ] [ \-b " 0\-16 " ] [ \-s " 0\-16 " ] [ \-d " 0\-3 " ] [ \-h ]
+.BI light " [ \-e " effect " ] [ \-c " R,G,B|#RRGGBB|name " ] [ \-r ] [ \-b " 0\-16 " ] [ \-s " 0\-16 " ] [ \-d " 0\-3 " ] [ \-h ]
 Set the lighting.
 .B \-c
 sets the colour: a preset name
 .BR ( red , " orange, " yellow, " green, " cyan, " blue, " indigo, " purple, " magenta, " pink, " white, black )
-or an explicit
+or a hex value
+.B #RRGGBB
+(e.g. #ff8000) or an explicit
 .B R,G,B .
 .B \-r
 uses random/rainbow colour,
@@ -76,11 +78,11 @@ and
 .B \-\-help
 print the full option list.
 .TP
-.BI perkey " \-k " key = R,G,B|name " ... [ \-\-all " R,G,B|name " ] [ \-\-brightness " 0\-16 ]
+.BI perkey " \-k " key = R,G,B|#RRGGBB|name " ... [ \-\-all " R,G,B|#RRGGBB|name " ] [ \-\-brightness " 0\-16 ]
 Set per-key colours and switch the keyboard into per-key mode.
 Colours take a preset name (see
 .BR colors )
-or an explicit
+, a hex value #RRGGBB, or an explicit
 .B R,G,B .
 .B \-\-all
 sets every key to one colour.
@@ -111,7 +113,7 @@ Lighting effect (breathing blue):
 .B gmk67ctl light \-e breath \-c 0,200,255 \-b 12 \-s 8
 .TP
 Solid colour (keeps the last effect; static when none was set;
-preset name or R,G,B):
+preset name, #RRGGBB, or R,G,B):
 .B gmk67ctl light \-c red
 .TP
 Per-key colours:

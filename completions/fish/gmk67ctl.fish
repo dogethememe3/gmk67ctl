@@ -53,7 +53,7 @@ complete -c gmk67ctl -f -s q -l quiet  -d "Suppress informational output"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
     -s e -d "Effect" -a "(__gmk67ctl_names effects)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
-    -s c -d "Colour (name or R,G,B)" -a "(__gmk67ctl_names colors)"
+    -s c -d "Colour (name, #RRGGBB, or R,G,B)" -a "(__gmk67ctl_names colors)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f \
     -s r -d "Random/rainbow colour"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
@@ -67,7 +67,7 @@ complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f \
 
 # perkey
 complete -c gmk67ctl -n "__fish_seen_subcommand_from perkey" -f -r \
-    -s k -d "key=R,G,B|name" -a "(__gmk67ctl_names keys)"
+    -s k -d "key=R,G,B|#RRGGBB|name" -a "(__gmk67ctl_names keys)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from perkey" -f -r \
     -l all -d "Set every key to one colour" -a "(__gmk67ctl_names colors)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from perkey" -f -r \

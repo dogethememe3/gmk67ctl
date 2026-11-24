@@ -27,8 +27,8 @@ gmk67ctl colors                       list preset colour names
 gmk67ctl info                          request a state read (best effort)
 gmk67ctl status                        show device and last-set options
 
-gmk67ctl light [-e <effect>] [-c R,G,B|name] [-r] [-b <0-16>] [-s <0-16>] [-d <0-3>] [-h]
-gmk67ctl perkey -k <key>=R,G,B|name ... [--all R,G,B|name] [--brightness <0-16>]
+gmk67ctl light [-e <effect>] [-c R,G,B|#RRGGBB|name] [-r] [-b <0-16>] [-s <0-16>] [-d <0-3>] [-h]
+gmk67ctl perkey -k <key>=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name] [--brightness <0-16>]
 gmk67ctl remap -l <top|fn> -k <key>=<target> ...
 gmk67ctl macro -k <key> -t '<text>' [-d <ms>] ...
 gmk67ctl reset                         restore default keymap, clear macros
@@ -36,13 +36,14 @@ gmk67ctl reset                         restore default keymap, clear macros
 
 - `light`: effects are `static`, `breath`, `spectrum`, `ripples`, ...
   (`-e off` turns the backlight off); `-c` takes a preset name (`red`,
-  `blue`, `white`, ... — see `gmk67ctl colors`) or an explicit `R,G,B`;
+  `blue`, `white`, ... — see `gmk67ctl colors`), a hex value like
+  `#ff8000`, or an explicit `R,G,B`;
   `-r` = random/rainbow colour; `-b 0` turns the light off, `-s 0` freezes
   the animation in place. Every option is optional: any omitted value keeps
   the last value set by gmk67ctl (factory defaults when nothing was set),
   so `light -b 10` only changes the brightness. `light -h` prints all
   options.
-- `perkey`: `-k` and `--all` take a preset name or `R,G,B`; saves per-key
+- `perkey`: `-k` and `--all` take a preset name, `#RRGGBB`, or `R,G,B`; saves per-key
   colours, sets the per-key brightness (`--brightness 0` turns the key
   lights off) and switches the keyboard into per-key mode (effect `0x80`).
 - `remap`: `<target>` is a key name, a media name (`volup`, `mute`,
