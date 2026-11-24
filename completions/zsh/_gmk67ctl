@@ -63,7 +63,7 @@ _gmk67ctl() {
             ;;
         perkey)
             _arguments \
-                '-k[key=R,G,B]: :_gmk67ctl_keys' \
+                '-k[key=R,G,B|name]: :_gmk67ctl_keys' \
                 '--all[set every key to one colour]: :_gmk67ctl_colors' \
                 '--brightness[brightness 0-16]: :_gmk67ctl_num16' \
                 '-q[suppress informational output]' \

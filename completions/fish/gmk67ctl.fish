@@ -65,7 +65,7 @@ complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
 
 # perkey
 complete -c gmk67ctl -n "__fish_seen_subcommand_from perkey" -f -r \
-    -s k -d "key=R,G,B" -a "(__gmk67ctl_names keys)"
+    -s k -d "key=R,G,B|name" -a "(__gmk67ctl_names keys)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from perkey" -f -r \
     -l all -d "Set every key to one colour" -a "(__gmk67ctl_names colors)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from perkey" -f -r \

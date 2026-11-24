@@ -566,7 +566,7 @@ bad:
     return -1;
 }
 
-/* perkey: -k key=R,G,B (repeatable), --all R,G,B */
+/* perkey: -k key=R,G,B|name (repeatable), --all R,G,B|name */
 static int cmd_perkey(int colors[143][3], int have[143], int brightness)
 {
     uint8_t area[576] = { 0 };
@@ -1013,9 +1013,10 @@ static void usage(void)
         "  reset                         restore default keymap and clear macros\n"
         "\n"
         "notes:\n"
-        "  The keyboard cannot report its active effect, so the last effect\n"
-        "  set with `light -e` is remembered in ~/.config/gmk67ctl/effect and\n"
-        "  reused by `light -c` given without -e. `reset` clears it.\n");
+        "  The keyboard cannot report its lighting state, so gmk67ctl\n"
+        "  remembers the last values set with `light` in\n"
+        "  ~/.config/gmk67ctl/effect; options omitted from a `light` call\n"
+        "  reuse them. `reset` clears it.\n");
     exit(1);
 }
 
@@ -1166,7 +1167,7 @@ int main(int argc, char **argv)
                 const char *v = argv[++i];
                 const char *eq = strchr(v, '=');
                 if (!eq) {
-                    fprintf(stderr, "-k needs key=R,G,B\n");
+                    fprintf(stderr, "-k needs key=R,G,B|name\n");
                     return 1;
                 }
                 char key[32];
@@ -1198,7 +1199,7 @@ int main(int argc, char **argv)
             i++;
         }
         if (!any(have, 143)) {
-            fprintf(stderr, "perkey needs at least one -k key=R,G,B or --all\n");
+            fprintf(stderr, "perkey needs at least one -k key=R,G,B|name or --all\n");
             return 1;
         }
         if (brightness < 0) brightness = 0;
