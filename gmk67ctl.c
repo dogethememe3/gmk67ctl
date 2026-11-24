@@ -1091,7 +1091,7 @@ static void cmd_status(const char *dev)
                          &direction) == 0) {
         say("effect: %s (%d)\n", effect_name_by_id(e), e);
         const char *cn = color_name_by_rgb(rgb[0], rgb[1], rgb[2]);
-        say("  colour: #%02x%02x%02x", rgb[0], rgb[1], rgb[2]);
+        say("color: #%02x%02x%02x", rgb[0], rgb[1], rgb[2]);
         if (cn)
             say(" (%s)", cn);
         say("%s  brightness: %d/16  speed: %d/16  direction: %d/3\n",
