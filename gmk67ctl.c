@@ -284,8 +284,6 @@ static int open_keyboard(const char *forced)
                         "accept vendor reports (use the USB cable)\n",
                         g_devs[i].path);
             fd = open(g_devs[i].path, O_RDWR);
-            if (fd >= 0 && !g_quiet)
-                fprintf(stderr, "opened %s\n", g_devs[i].path);
             return fd;
         }
     if (g_ndevs > 0) {
