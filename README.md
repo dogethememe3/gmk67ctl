@@ -28,7 +28,7 @@ gmk67ctl info                          request a state read (best effort)
 gmk67ctl status                        show device and last-set options
 
 gmk67ctl light [-e <effect>] [-c R,G,B|#RRGGBB|name] [-r] [-b <0-16>] [-s <0-16>] [-d <0-3>] [-h]
-gmk67ctl perkey -k <key>=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name] [--brightness <0-16>]
+gmk67ctl perkey -k <key>[|<key>...]=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name] [--brightness <0-16>]
 gmk67ctl remap -l <top|fn> -k <key>=<target> ...
 gmk67ctl macro -k <key> -t '<text>' [-d <ms>] ...
 gmk67ctl reset                         restore default keymap, clear macros
@@ -43,7 +43,10 @@ gmk67ctl reset                         restore default keymap, clear macros
   the last value set by gmk67ctl (factory defaults when nothing was set),
   so `light -b 10` only changes the brightness. `light -h` prints all
   options.
-- `perkey`: `-k` and `--all` take a preset name, `#RRGGBB`, or `R,G,B`; saves per-key
+- `perkey`: `-k` takes `<key>[|<key>...]` (a `|`-separated list sharing one
+  colour; quote it in the shell — `|` is used as separator because `,` is
+  itself a key name) and `--all` a preset name, `#RRGGBB`, or `R,G,B`;
+  saves per-key
   colours, sets the per-key brightness (`--brightness 0` turns the key
   lights off) and switches the keyboard into per-key mode (effect `0x80`).
 - `remap`: `<target>` is a key name, a media name (`volup`, `mute`,

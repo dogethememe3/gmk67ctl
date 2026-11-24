@@ -609,7 +609,8 @@ bad:
     return -1;
 }
 
-/* perkey: -k key=R,G,B|#RRGGBB|name (repeatable), --all R,G,B|#RRGGBB|name */
+/* perkey: -k key[|key...]=R,G,B|#RRGGBB|name (repeatable),
+ * --all R,G,B|#RRGGBB|name, --brightness <0-16> */
 static int cmd_perkey(int colors[143][3], int have[143], int brightness)
 {
     uint8_t area[576] = { 0 };
@@ -685,7 +686,7 @@ static int cmd_remap(int fn_layer, const char *pairs[], int np)
     uint8_t table[576] = { 0 };
     int nmedia = 0, nmacro = 0;
     for (int p = 0; p < np; p++) {
-        const char *eq = strchr(pairs[p], '=');
+        const char *eq = strrchr(pairs[p], '=');
         if (!eq)
             continue;
         char key[32];
@@ -1049,7 +1050,7 @@ static void usage(void)
         "          any option omitted keeps the last value set by gmk67ctl\n"
         "          (factory defaults when none)\n"
         "\n"
-        "  perkey -k <key>=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name] [--brightness <0-16>]\n"
+        "  perkey -k <key>[|<key>...]=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name] [--brightness <0-16>]\n"
         "          set per-key colours and switch to per-key mode\n"
         "\n"
         "  remap -l <top|fn> -k <key>=<target> ...\n"
@@ -1243,23 +1244,41 @@ int main(int argc, char **argv)
         while (i < argc) {
             if (!strcmp(argv[i], "-k")) {
                 const char *v = argv[++i];
-                const char *eq = strchr(v, '=');
+                /* split on the LAST '=': the key name itself may be '=' */
+                const char *eq = strrchr(v, '=');
                 if (!eq) {
-                    fprintf(stderr, "-k needs key=R,G,B|#RRGGBB|name\n");
-                    return 1;
-                }
-                char key[32];
-                snprintf(key, sizeof key, "%.*s", (int)(eq - v), v);
-                int idx = key_index(key);
-                if (idx < 0) {
-                    fprintf(stderr, "unknown key '%s'\n", key);
+                    fprintf(stderr,
+                            "-k needs key[|key...]=R,G,B|#RRGGBB|name\n");
                     return 1;
                 }
                 int c[3];
                 if (parse_color(eq + 1, c))
                     return 1;
-                memcpy(colors[idx], c, sizeof c);
-                have[idx] = 1;
+                /* the key part may be a '|'-separated list ('|' was
+                 * chosen because ',' is a key name and a colour
+                 * separator) */
+                const char *start = v;
+                while (start < eq) {
+                    const char *bar = memchr(start, '|', eq - start);
+                    const char *end = bar ? bar : eq;
+                    char key[32];
+                    if (end - start >= (int)sizeof key) {
+                        fprintf(stderr, "bad key name in '%s'\n", v);
+                        return 1;
+                    }
+                    snprintf(key, sizeof key, "%.*s", (int)(end - start),
+                             start);
+                    int idx = key_index(key);
+                    if (idx < 0) {
+                        fprintf(stderr, "unknown key '%s'\n", key);
+                        return 1;
+                    }
+                    memcpy(colors[idx], c, sizeof c);
+                    have[idx] = 1;
+                    if (!bar)
+                        break;
+                    start = bar + 1;
+                }
             } else if (!strcmp(argv[i], "--all")) {
                 int c[3];
                 if (parse_color(argv[++i], c))
@@ -1277,7 +1296,7 @@ int main(int argc, char **argv)
             i++;
         }
         if (!any(have, 143)) {
-            fprintf(stderr, "perkey needs at least one -k key=R,G,B|#RRGGBB|name or --all\n");
+            fprintf(stderr, "perkey needs at least one -k key[|key...]=R,G,B|#RRGGBB|name or --all\n");
             return 1;
         }
         if (brightness < 0) brightness = 0;
