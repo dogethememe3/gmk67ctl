@@ -20,7 +20,7 @@ _gmk67ctl_list() {
 _gmk67ctl_effects() { _values 'effect' $(_gmk67ctl_list effects) }
 _gmk67ctl_colors()  { _values 'colour' $(_gmk67ctl_list colors) }
 _gmk67ctl_keys()    { _values 'key'    $(_gmk67ctl_list keys) }
-_gmk67ctl_num16()   { _values 'value' {1..16} }
+_gmk67ctl_num16()   { _values 'value' {0..16} }
 _gmk67ctl_num4()    { _values 'value' {0..3} }
 
 _gmk67ctl() {
@@ -55,8 +55,8 @@ _gmk67ctl() {
                 '-e[effect]: :_gmk67ctl_effects' \
                 '-c[colour (name or R,G,B)]: :_gmk67ctl_colors' \
                 '-r[random/rainbow colour]' \
-                '-b[brightness 1-16]: :_gmk67ctl_num16' \
-                '-s[speed 1-16]: :_gmk67ctl_num16' \
+                '-b[brightness 0-16]: :_gmk67ctl_num16' \
+                '-s[speed 0-16]: :_gmk67ctl_num16' \
                 '-d[direction 0-3]: :_gmk67ctl_num4' \
                 '-q[suppress informational output]' \
                 '--quiet[suppress informational output]'
@@ -65,7 +65,7 @@ _gmk67ctl() {
             _arguments \
                 '-k[key=R,G,B]: :_gmk67ctl_keys' \
                 '--all[set every key to one colour]: :_gmk67ctl_colors' \
-                '--brightness[brightness 1-16]: :_gmk67ctl_num16' \
+                '--brightness[brightness 0-16]: :_gmk67ctl_num16' \
                 '-q[suppress informational output]' \
                 '--quiet[suppress informational output]'
             ;;

@@ -40,7 +40,9 @@ List lighting effect names and ids.
 .TP
 .B colors
 List the preset colour names accepted by
-.BR light \ \-c .
+.BR light \ \-c
+and
+.BR perkey .
 .TP
 .B info
 Request a state read (best effort; no reliable decode is known).
@@ -66,8 +68,12 @@ Use
 .B \-e off
 to turn the backlight off.
 .TP
-.BI perkey " \-k " key = R,G,B " ... [ \-\-all " R,G,B " ] [ \-\-brightness " 0\-16 ]
+.BI perkey " \-k " key = R,G,B|name " ... [ \-\-all " R,G,B|name " ] [ \-\-brightness " 0\-16 ]
 Set per-key colours and switch the keyboard into per-key mode.
+Colours take a preset name (see
+.BR colors )
+or an explicit
+.B R,G,B .
 .B \-\-all
 sets every key to one colour.
 .B \-\-brightness

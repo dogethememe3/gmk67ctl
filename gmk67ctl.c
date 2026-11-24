@@ -998,7 +998,7 @@ static void usage(void)
         "          any option omitted keeps the last value set by gmk67ctl\n"
         "          (factory defaults when none)\n"
         "\n"
-        "  perkey -k <key>=R,G,B ... [--all R,G,B] [--brightness <0-16>]\n"
+        "  perkey -k <key>=R,G,B|name ... [--all R,G,B|name] [--brightness <0-16>]\n"
         "          set per-key colours and switch to per-key mode\n"
         "\n"
         "  remap -l <top|fn> -k <key>=<target> ...\n"

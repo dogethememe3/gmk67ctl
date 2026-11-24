@@ -57,9 +57,9 @@ complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
 complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f \
     -s r -d "Random/rainbow colour"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
-    -s b -d "Brightness 1-16" -a "(seq 1 16)"
+    -s b -d "Brightness 0-16" -a "(seq 0 16)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
-    -s s -d "Speed 1-16" -a "(seq 1 16)"
+    -s s -d "Speed 0-16" -a "(seq 0 16)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
     -s d -d "Direction 0-3" -a "(seq 0 3)"
 
@@ -69,7 +69,7 @@ complete -c gmk67ctl -n "__fish_seen_subcommand_from perkey" -f -r \
 complete -c gmk67ctl -n "__fish_seen_subcommand_from perkey" -f -r \
     -l all -d "Set every key to one colour" -a "(__gmk67ctl_names colors)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from perkey" -f -r \
-    -l brightness -d "Brightness 1-16" -a "(seq 1 16)"
+    -l brightness -d "Brightness 0-16" -a "(seq 0 16)"
 
 # remap
 complete -c gmk67ctl -n "__fish_seen_subcommand_from remap" -f -r -s l -d "Layer" -a top
