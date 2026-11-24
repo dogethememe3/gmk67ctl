@@ -43,7 +43,8 @@ gmk67ctl reset                         restore default keymap, clear macros
   Bind one with `remap -k <key>=macro:<slot>`.
 - `-d /dev/hidrawN`: open a specific device instead of auto-detect.
 - `-q` / `--quiet`: suppress informational output (summaries, progress,
-  lists); errors and warnings are still printed.
+  lists); errors and warnings are still printed. Accepted anywhere on the
+  command line.
 
 ## Compiling (Arch Linux)
 

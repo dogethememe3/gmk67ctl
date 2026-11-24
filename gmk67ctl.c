@@ -746,7 +746,7 @@ static void usage(void)
         "\n"
         "options:\n"
         "  -d /dev/hidrawN   open this device instead of auto-detect\n"
-        "  -q, --quiet       suppress informational output (errors still shown)\n"
+        "  -q, --quiet       suppress informational output (anywhere; errors shown)\n"
         "\n"
         "commands:\n"
         "  list                          list detected devices\n"
@@ -778,19 +778,26 @@ static void usage(void)
 int main(int argc, char **argv)
 {
     const char *dev = NULL;
-    int i = 1;
-    while (i < argc) {
-        if (!strcmp(argv[i], "-d")) {
-            if (i + 1 >= argc)
-                usage();
-            dev = argv[i + 1];
-            i += 2;
-        } else if (!strcmp(argv[i], "-q") || !strcmp(argv[i], "--quiet")) {
+
+    // -q/--quiet is accepted anywhere on the command line (no subcommand
+    // uses -q); strip it in place so the command parsers never see it.
+    int w = 1;
+    for (int i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "-q") || !strcmp(argv[i], "--quiet"))
             g_quiet = 1;
-            i += 1;
-        } else {
-            break;
-        }
+        else
+            argv[w++] = argv[i];
+    }
+    argc = w;
+
+    // -d <device> stays a leading global flag: it must precede the command
+    // (light's own -d means direction).
+    int i = 1;
+    while (i < argc && !strcmp(argv[i], "-d")) {
+        if (i + 1 >= argc)
+            usage();
+        dev = argv[i + 1];
+        i += 2;
     }
     if (i >= argc)
         usage();
