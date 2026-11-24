@@ -28,14 +28,14 @@ gmk67ctl info                          request a state read (best effort)
 gmk67ctl status                        show device and last-set options
 
 gmk67ctl light [-e <effect>] [-c R,G,B|#RRGGBB|name] [-r] [-b <0-16>] [-s <0-16>] [-d <0-3>] [-h]
-gmk67ctl perkey -k <key>[|<key>...]=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [-h]
+gmk67ctl per-key -k <key>[|<key>...]=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [-h]
 gmk67ctl remap -l <top|fn> -k <key>=<target> ... [-h]
 gmk67ctl macro -k <key> -t '<text>' [-d <ms>] ... [-h]
-gmk67ctl reset [--perkey]               restore default keymap, macros and lighting;
-                                        --perkey only clears the per-key colours
+gmk67ctl reset [--per-key]              restore default keymap, macros and lighting;
+                                        --per-key only clears the per-key colours
                                         (keyboard and saved state)
-gmk67ctl restore [--perkey]             re-apply last saved lighting state;
-                                        --perkey also restores per-key colours
+gmk67ctl restore [--per-key]            re-apply last saved lighting state;
+                                        --per-key also restores per-key colours
 ```
 
 - `light`: effects are `static`, `breath`, `spectrum`, `ripples`, ...
@@ -47,7 +47,7 @@ gmk67ctl restore [--perkey]             re-apply last saved lighting state;
   the last value set by gmk67ctl (factory defaults when nothing was set),
   so `light -b 10` only changes the brightness. `light -h` prints all
   options.
-- `perkey`: `-k` takes `<key>[|<key>...]` (a `|`-separated list sharing one
+- `per-key`: `-k` takes `<key>[|<key>...]` (a `|`-separated list sharing one
   colour; quote it in the shell — `|` is used as separator because `,` is
   itself a key name) and `--all` a preset name, `#RRGGBB`, or `R,G,B`;
   saves per-key
@@ -79,10 +79,10 @@ gmk67ctl light -e off                  # backlight off
 gmk67ctl light -b 0                    # also off (brightness 0)
 
 # per-key colours
-gmk67ctl perkey -k a=red               # one key
-gmk67ctl perkey -k 'a|s|d|f=blue'      # several keys, one colour
-gmk67ctl perkey -k caps=white -k enter=green
-gmk67ctl perkey --all 20,20,20 --brightness 8   # dim every key
+gmk67ctl per-key -k a=red               # one key
+gmk67ctl per-key -k 'a|s|d|f=blue'      # several keys, one colour
+gmk67ctl per-key -k caps=white -k enter=green
+gmk67ctl per-key --all 20,20,20 --brightness 8   # dim every key
 
 # remapping (each write replaces the whole layer table)
 gmk67ctl remap -l top -k esc=caps -k caps=esc   # swap Esc/Caps

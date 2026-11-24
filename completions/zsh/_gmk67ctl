@@ -43,7 +43,7 @@ _gmk67ctl() {
             'info:Request a state read' \
             'status:Show device, last-set effect and per-key colours' \
             'light:Set lighting effect' \
-            'perkey:Set per-key colours' \
+            'per-key:Set per-key colours' \
             'remap:Remap keys' \
             'macro:Write text macros' \
             'reset:Restore defaults, clear macros' \
@@ -66,13 +66,13 @@ _gmk67ctl() {
                 '-q[suppress informational output]' \
                 '--quiet[suppress informational output]'
             ;;
-        perkey)
+        per-key)
             _arguments \
                 '-k[key[|key...]=R,G,B|#RRGGBB|name]: :_gmk67ctl_keys' \
                 '--all[set every key to one colour]: :_gmk67ctl_colors' \
                 '--brightness[brightness 0-16]: :_gmk67ctl_num16' \
-                '-h[show perkey options]' \
-                '--help[show perkey options]' \
+                '-h[show per-key options]' \
+                '--help[show per-key options]' \
                 '-q[suppress informational output]' \
                 '--quiet[suppress informational output]'
             ;;
@@ -97,7 +97,7 @@ _gmk67ctl() {
             ;;
         reset)
             _arguments \
-                '--perkey[clear per-key colours (keyboard and saved state)]' \
+                '--per-key[clear per-key colours (keyboard and saved state)]' \
                 '-h[show reset options]' \
                 '--help[show reset options]' \
                 '-q[suppress informational output]' \
@@ -105,7 +105,7 @@ _gmk67ctl() {
             ;;
         restore)
             _arguments \
-                '--perkey[also restore per-key colours]' \
+                '--per-key[also restore per-key colours]' \
                 '-h[show restore options]' \
                 '--help[show restore options]' \
                 '-q[suppress informational output]' \

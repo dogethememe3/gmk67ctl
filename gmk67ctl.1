@@ -45,7 +45,7 @@ List lighting effect names and ids.
 List the preset colour names accepted by
 .BR light \ \-c
 and
-.BR perkey .
+.BR per-key .
 .TP
 .B info
 Request a state read (best effort; no reliable decode is known).
@@ -87,7 +87,7 @@ and
 .B \-\-help
 print the full option list.
 .TP
-.BI perkey " \-k " key "[|" key "...]" = R,G,B|#RRGGBB|name " ... [ \-\-all " R,G,B|#RRGGBB|name " ] [ \-\-brightness " 0\-16 ] [ \-h ]
+.BI per-key " \-k " key "[|" key "...]" = R,G,B|#RRGGBB|name " ... [ \-\-all " R,G,B|#RRGGBB|name " ] [ \-\-brightness " 0\-16 ] [ \-h ]
 Set per-key colours and switch the keyboard into per-key mode.
 The key part of
 .B \-k
@@ -136,7 +136,7 @@ Restore the default keymaps (top and Fn layers), clear all macros, and
 reset the lighting to factory defaults (static white, brightness 16,
 speed 11). Sending a normal effect also switches the keyboard out of
 per-key custom mode.
-.B \-\-perkey
+.B \-\-per-key
 only clears the per-key colours: the per-key colour area on the
 keyboard (exiting per-key custom mode via factory-default lighting)
 and the saved per-key state file
@@ -152,7 +152,7 @@ can re-apply it afterwards.
 Re-apply the last lighting state saved in
 .I ~/.config/gmk67ctl/effect
 to the keyboard.
-.B \-\-perkey
+.B \-\-per-key
 also restores per-key colours, applied last so the keyboard ends up in
 per-key custom mode. Does nothing (with a note) when no state is saved.
 .SH EXAMPLES
@@ -165,7 +165,7 @@ preset name, #RRGGBB, or R,G,B):
 .B gmk67ctl light \-c red
 .TP
 Per-key colours:
-.B gmk67ctl perkey \-k esc=255,0,0 \-k enter=0,0,255 \-\-all 40,40,40
+.B gmk67ctl per-key \-k esc=255,0,0 \-k enter=0,0,255 \-\-all 40,40,40
 .TP
 Remap PgUp to Home:
 .B gmk67ctl remap \-l top \-k pgup=home
@@ -200,7 +200,7 @@ The keyboard cannot report its state (lighting, per-key colours, remaps,
 macros), so gmk67ctl remembers the last values set with
 .BR light
 and
-.BR perkey
+.BR per-key
 in the plain-text files
 .I ~/.config/gmk67ctl/effect
 and
@@ -244,7 +244,7 @@ cleared by
 .TP
 .I ~/.config/gmk67ctl/perkey
 Last per-key state set with
-.BR perkey :
+.BR per-key :
 one
 .B "brightness N"
 line followed by one
@@ -257,7 +257,7 @@ Shown by
 Both files (and their directory) are created automatically when a
 .B light
 or
-.B perkey
+.B per-key
 call succeeds; the directory is
 .I ~/.config/gmk67ctl/
 (or

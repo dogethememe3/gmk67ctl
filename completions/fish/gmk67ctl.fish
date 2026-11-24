@@ -38,7 +38,7 @@ complete -c gmk67ctl -n "__fish_use_subcommand" -f -a colors -d "List preset col
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a info   -d "Request a state read"
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a status -d "Show device, last-set effect and per-key colours"
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a light  -d "Set lighting effect"
-complete -c gmk67ctl -n "__fish_use_subcommand" -f -a perkey -d "Set per-key colours"
+complete -c gmk67ctl -n "__fish_use_subcommand" -f -a per-key -d "Set per-key colours"
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a remap  -d "Remap keys"
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a macro  -d "Write text macros"
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a reset  -d "Restore defaults, clear macros"
@@ -67,15 +67,15 @@ complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
 complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f \
     -s h -l help -d "Show light options"
 
-# perkey
-complete -c gmk67ctl -n "__fish_seen_subcommand_from perkey" -f -r \
+# per-key
+complete -c gmk67ctl -n "__fish_seen_subcommand_from per-key" -f -r \
     -s k -d "key[|key...]=R,G,B|#RRGGBB|name" -a "(__gmk67ctl_names keys)"
-complete -c gmk67ctl -n "__fish_seen_subcommand_from perkey" -f -r \
+complete -c gmk67ctl -n "__fish_seen_subcommand_from per-key" -f -r \
     -l all -d "Set every key to one colour" -a "(__gmk67ctl_names colors)"
-complete -c gmk67ctl -n "__fish_seen_subcommand_from perkey" -f -r \
+complete -c gmk67ctl -n "__fish_seen_subcommand_from per-key" -f -r \
     -l brightness -d "Brightness 0-16" -a "(seq 0 16)"
-complete -c gmk67ctl -n "__fish_seen_subcommand_from perkey" -f \
-    -s h -l help -d "Show perkey options"
+complete -c gmk67ctl -n "__fish_seen_subcommand_from per-key" -f \
+    -s h -l help -d "Show per-key options"
 
 # remap
 complete -c gmk67ctl -n "__fish_seen_subcommand_from remap" -f -r -s l -d "Layer" -a top
@@ -97,12 +97,12 @@ complete -c gmk67ctl -n "__fish_seen_subcommand_from macro" -f \
 
 # reset
 complete -c gmk67ctl -n "__fish_seen_subcommand_from reset" -f \
-    -l perkey -d "Clear per-key colours (keyboard and saved state)"
+    -l per-key -d "Clear per-key colours (keyboard and saved state)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from reset" -f \
     -s h -l help -d "Show reset options"
 
 # restore
 complete -c gmk67ctl -n "__fish_seen_subcommand_from restore" -f \
-    -l perkey -d "Also restore per-key colours"
+    -l per-key -d "Also restore per-key colours"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from restore" -f \
     -s h -l help -d "Show restore options"

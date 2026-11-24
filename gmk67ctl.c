@@ -583,9 +583,9 @@ static void cmd_help(const char *cmd)
         puts("gmk67ctl info\n\n  Request a state read from the device (best effort).");
     } else if (!strcmp(cmd, "status")) {
         puts("gmk67ctl status\n\n  Show the device and the options last set by gmk67ctl.\n  (The keyboard cannot report its own lighting state.)");
-    } else if (!strcmp(cmd, "perkey")) {
+    } else if (!strcmp(cmd, "per-key")) {
         puts(
-            "gmk67ctl perkey -k <key>[|<key>...]=R,G,B|#RRGGBB|name ... "
+            "gmk67ctl per-key -k <key>[|<key>...]=R,G,B|#RRGGBB|name ... "
             "[--all R,G,B|#RRGGBB|name] [--brightness <0-16>]\n"
             "\n"
             "  -k <key>[|<key>...]=<colour>  set one or more keys (list "
@@ -623,9 +623,9 @@ static void cmd_help(const char *cmd)
             "  Bind a key afterwards with: gmk67ctl remap -l top "
             "-k <key>=macro:<slot>\n");
     } else if (!strcmp(cmd, "reset")) {
-        puts("gmk67ctl reset [--perkey]\n\n  Restore the default keymap, clear all macros, and reset the\n  lighting to factory defaults (static white). Saved state in\n  ~/.config/gmk67ctl/ is kept; use `restore` to re-apply it.\n\n  --perkey            only clear the per-key colours: the per-key area on the keyboard (and exit per-key mode) plus the saved per-key state; keymaps, macros and the effect state are untouched\n  -h, --help          show this help");
+        puts("gmk67ctl reset [--per-key]\n\n  Restore the default keymap, clear all macros, and reset the\n  lighting to factory defaults (static white). Saved state in\n  ~/.config/gmk67ctl/ is kept; use `restore` to re-apply it.\n\n  --per-key           only clear the per-key colours: the per-key area on the keyboard (and exit per-key mode) plus the saved per-key state; keymaps, macros and the effect state are untouched\n  -h, --help          show this help");
     } else if (!strcmp(cmd, "restore")) {
-        puts("gmk67ctl restore [--perkey]\n\n  Re-apply the last lighting state saved in\n  ~/.config/gmk67ctl/ to the keyboard.\n\n  --perkey            also restore per-key colours, applied last so the\n  keyboard ends up in per-key mode\n  -h, --help          show this help");
+        puts("gmk67ctl restore [--per-key]\n\n  Re-apply the last lighting state saved in\n  ~/.config/gmk67ctl/ to the keyboard.\n\n  --per-key           also restore per-key colours, applied last so the\n  keyboard ends up in per-key mode\n  -h, --help          show this help");
     }
 }
 
@@ -1105,7 +1105,7 @@ static void cmd_status(const char *dev)
     int pcolors[143][3] = { 0 }, phave[143] = { 0 }, pb = 15;
     int nset = load_perkey(pcolors, phave, &pb);
     if (nset > 0) {
-        say("perkey: %d key(s) custom, brightness %d/16\n", nset, pb);
+        say("per-key: %d key(s) custom, brightness %d/16\n", nset, pb);
         if (nset <= 16) {
             int col = 0;
             for (int i = 0; i < 143; i++)
@@ -1125,7 +1125,7 @@ static void cmd_status(const char *dev)
                 say("\n");
         }
     } else {
-        say("perkey: none set (all keys default)\n");
+        say("per-key: none set (all keys default)\n");
     }
 
 }
@@ -1162,7 +1162,7 @@ static void usage(void)
         "          any option omitted keeps the last value set by gmk67ctl\n"
         "          (factory defaults when none)\n"
         "\n"
-        "  perkey -k <key>[|<key>...]=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [-h]\n"
+        "  per-key -k <key>[|<key>...]=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [-h]\n"
         "          set per-key colours and switch to per-key mode\n"
         "\n"
         "  remap -l <top|fn> -k <key>=<target> ... [-h]\n"
@@ -1174,14 +1174,14 @@ static void usage(void)
         "          text macros: letters/digits/symbols + {ENTER} {TAB} etc.\n"
         "          slots are assigned 0..n-1 in order; replaces all macros\n"
         "\n"
-        "  reset [--perkey]              restore default keymap, macros and\n"
+        "  reset [--per-key]             restore default keymap, macros and\n"
         "                                lighting to factory defaults;\n"
-        "                                --perkey only clears the per-key\n"
+        "                                --per-key only clears the per-key\n"
         "                                colours (keyboard and saved\n"
         "                                state)\n"
-        "  restore [--perkey]            re-apply the last lighting state\n"
+        "  restore [--per-key]           re-apply the last lighting state\n"
         "                                saved in ~/.config/gmk67ctl/;\n"
-        "                                --perkey also restores per-key\n"
+        "                                --per-key also restores per-key\n"
         "                                colours\n"
         "\n"
         "notes:\n"
@@ -1195,7 +1195,7 @@ static int is_command(const char *c)
 {
     return !strcmp(c, "list") || !strcmp(c, "keys") || !strcmp(c, "effects") ||
            !strcmp(c, "colors") || !strcmp(c, "status") || !strcmp(c, "info") ||
-           !strcmp(c, "light") || !strcmp(c, "perkey") || !strcmp(c, "remap") ||
+           !strcmp(c, "light") || !strcmp(c, "per-key") || !strcmp(c, "remap") ||
            !strcmp(c, "macro") || !strcmp(c, "reset") || !strcmp(c, "restore");
 }
 
@@ -1361,7 +1361,7 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    if (!strcmp(cmd, "perkey")) {
+    if (!strcmp(cmd, "per-key")) {
         int colors[143][3] = { 0 }, have[143] = { 0 };
         int brightness = 15;
         while (i < argc) {
@@ -1413,13 +1413,13 @@ int main(int argc, char **argv)
             } else if (!strcmp(argv[i], "--brightness"))
                 brightness = atoi(argv[++i]);
             else {
-                fprintf(stderr, "bad perkey option %s\n", argv[i]);
+                fprintf(stderr, "bad per-key option %s\n", argv[i]);
                 return 1;
             }
             i++;
         }
         if (!any(have, 143)) {
-            fprintf(stderr, "perkey needs at least one -k key[|key...]=R,G,B|#RRGGBB|name or --all\n");
+            fprintf(stderr, "per-key needs at least one -k key[|key...]=R,G,B|#RRGGBB|name or --all\n");
             return 1;
         }
         if (brightness < 0) brightness = 0;
@@ -1427,7 +1427,7 @@ int main(int argc, char **argv)
         if (cmd_perkey(colors, have, brightness))
             return 1;
         save_perkey(colors, have, brightness);
-        say("perkey: saved and switched to per-key mode\n");
+        say("per-key: saved and switched to per-key mode\n");
         return 0;
     }
 
@@ -1515,7 +1515,7 @@ int main(int argc, char **argv)
     if (!strcmp(cmd, "reset")) {
         int perkey = 0;
         while (i < argc) {
-            if (!strcmp(argv[i], "--perkey"))
+            if (!strcmp(argv[i], "--per-key"))
                 perkey = 1;
             else {
                 fprintf(stderr, "bad reset option %s\n", argv[i]);
@@ -1538,7 +1538,7 @@ int main(int argc, char **argv)
     if (!strcmp(cmd, "restore")) {
         int perkey = 0;
         while (i < argc) {
-            if (!strcmp(argv[i], "--perkey"))
+            if (!strcmp(argv[i], "--per-key"))
                 perkey = 1;
             else {
                 fprintf(stderr, "bad restore option %s\n", argv[i]);
