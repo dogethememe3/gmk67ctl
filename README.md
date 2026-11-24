@@ -19,11 +19,11 @@ keyboard by USB cable.
 ## Commands
 
 ```
-gmk67ctl                               show device and last-set options
+gmk67ctl                               show device and previously set options
 gmk67ctl list                          list detected devices
 gmk67ctl keys                          list key names and light indices
 gmk67ctl effects                       list lighting effect names/ids
-gmk67ctl colors                       list preset colour names
+gmk67ctl colors                        list preset colour names
 gmk67ctl info                          request a state read (best effort)
 
 gmk67ctl light [-e <effect>] [-c R,G,B|#RRGGBB|name] [-r] [-b <0-16>] [-s <0-16>] [-d <0-3>] [-h]
@@ -35,7 +35,7 @@ gmk67ctl reset [--per-key]              restore default keymap, macros and light
                                         (keyboard and saved state)
 gmk67ctl restore [--per-key]            re-apply last saved lighting state;
                                         --per-key also restores per-key colours
-gmk67ctl full-reset                    restore factory defaults and remove
+gmk67ctl full-reset                     restore factory defaults and remove
                                         all saved state in ~/.config/gmk67ctl/
 ```
 
