@@ -1,8 +1,9 @@
 # gmk67ctl
 
 CLI utility for controlling the **Zuoya GMK67** mechanical keyboard (USB
-`05ac:024f`) on Linux — lighting effects, per-key RGB, key remapping,
-media keys and text macros, over wired USB.
+`05ac:024f`) on Linux — lighting effects, per-key RGB and key remapping,
+over wired USB. Media-key and macro targets are implemented too, but the
+stock firmware (HFD801 V1.00) ignores them — see *Notes / limitations*.
 
 No vendor software required. The protocol was reverse-engineered from the
 vendor driver's HID traffic (see `bitten-security/zuoya-gmk67` and
@@ -83,3 +84,9 @@ then re-login). Without the rule, run the tool with `sudo`.
 - The USB polling rate (1000 Hz) cannot be changed — the vendor app has no
   such setting either.
 - Writing a keymap layer or the macro area replaces the whole table/area.
+- **Verified on stock firmware HFD801 V1.00:** lighting effects, per-key
+  colours and key→key remapping all work. Media-key entries and macro
+  bindings are accepted by the device (writes succeed) but the firmware
+  ignores them on both layers — the tool prints a note when you write them.
+  For media keys, an OS-level tool such as `input-remapper` works around
+  this.

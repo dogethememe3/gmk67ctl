@@ -395,10 +395,11 @@ static int write_layer(int cmd_byte, uint8_t table[576])
     return txn_end();
 }
 
-static int cmd_remap(int fn_layer, const char *pairs[])
+static int cmd_remap(int fn_layer, const char *pairs[], int np)
 {
     uint8_t table[576] = { 0 };
-    for (int p = 0; p < 256; p++) {
+    int nmedia = 0, nmacro = 0;
+    for (int p = 0; p < np; p++) {
         const char *eq = strchr(pairs[p], '=');
         if (!eq)
             continue;
@@ -421,15 +422,17 @@ static int cmd_remap(int fn_layer, const char *pairs[])
                 return 1;
             }
             fill_table(table, idx, 6, 0, (uint8_t)slot);
+            nmacro++;
             continue;
         }
         const struct usage_def *u =
             usage_by_name(target);
         if (u) {
-            if (u->media)
+            if (u->media) {
                 fill_table(table, idx, 3, (uint8_t)(u->usage & 0xff),
                            (uint8_t)(u->usage >> 8));
-            else
+                nmedia++;
+            } else
                 fill_table(table, idx, 2, 0, (uint8_t)u->usage);
         } else {
             fprintf(stderr, "unknown target '%s' (key, media, macro:N)\n",
@@ -437,7 +440,15 @@ static int cmd_remap(int fn_layer, const char *pairs[])
             return 1;
         }
     }
-    return write_layer(fn_layer ? 0x27 : 0x11, table);
+    if (write_layer(fn_layer ? 0x27 : 0x11, table))
+        return 1;
+    if (nmedia)
+        fprintf(stderr, "note: media entries are ignored by stock firmware "
+                "HFD801 V1.00 (only key->key remap is effective)\n");
+    if (nmacro)
+        fprintf(stderr, "note: macro bindings are ignored by stock firmware "
+                "HFD801 V1.00 (only key->key remap is effective)\n");
+    return 0;
 }
 
 /* ---- macros ----
@@ -843,7 +854,7 @@ int main(int argc, char **argv)
             fprintf(stderr, "remap needs -k key=target\n");
             return 1;
         }
-        if (cmd_remap(fn_layer, pairs))
+        if (cmd_remap(fn_layer, pairs, np))
             return 1;
         printf("remap: %s layer written (%d entries)\n",
                fn_layer ? "fn" : "top", np);
