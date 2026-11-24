@@ -127,6 +127,11 @@ then re-login). Without the rule, run the tool with `sudo`.
 
 - Wired USB only; the 2.4G dongle does not accept these reports.
 - The two status LEDs next to Fn and the rotary knob are not addressable.
+- The battery level cannot be read over USB — there is no protocol
+  command and the device exposes no HID battery profile (no
+  `power_supply` node, `upower` shows nothing). The only indicator is
+  the battery LED beside Fn (red = low, green = ok); over USB the
+  keyboard charges while connected.
 - The USB polling rate (1000 Hz) cannot be changed — the vendor app has no
   such setting either.
 - Writing a keymap layer or the macro area replaces the whole table/area.
