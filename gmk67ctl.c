@@ -7,6 +7,7 @@
  * reply echoes the command). Wired USB only.
  */
 #include <stdio.h>
+#include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
@@ -23,6 +24,17 @@
 #define RS 64
 
 static int fd = -1;
+static int g_quiet = 0;
+
+static void say(const char *fmt, ...)
+{
+    if (g_quiet)
+        return;
+    va_list ap;
+    va_start(ap, fmt);
+    vfprintf(stdout, fmt, ap);
+    va_end(ap);
+}
 
 /* ---------------- device discovery ---------------- */
 
@@ -117,7 +129,7 @@ static int open_keyboard(const char *forced)
                         "accept vendor reports (use the USB cable)\n",
                         g_devs[i].path);
             fd = open(g_devs[i].path, O_RDWR);
-            if (fd >= 0)
+            if (fd >= 0 && !g_quiet)
                 fprintf(stderr, "opened %s\n", g_devs[i].path);
             return fd;
         }
@@ -285,29 +297,29 @@ static void cmd_list(void)
 {
     for_each_hidraw(cb_hidraw);
     if (!g_ndevs) {
-        printf("no GMK67 devices found\n");
+        say("no GMK67 devices found\n");
         return;
     }
     for (int i = 0; i < g_ndevs; i++)
-        printf("%s  (interface %d%s%s)\n", g_devs[i].path, g_devs[i].iface,
-               g_devs[i].iface == 0 ? ", vendor channel" : "",
-               g_devs[i].product[0] ? " - " : "");
+        say("%s  (interface %d%s%s)\n", g_devs[i].path, g_devs[i].iface,
+            g_devs[i].iface == 0 ? ", vendor channel" : "",
+            g_devs[i].product[0] ? " - " : "");
     if (g_ndevs)
         for (int i = 0; i < g_ndevs; i++)
-            printf("      %s\n", g_devs[i].product);
+            say("      %s\n", g_devs[i].product);
 }
 
 static void cmd_keys(void)
 {
     for (int i = 0; i < NKEYS; i++)
-        printf("%-10s %d\n", KEYS[i].name, KEYS[i].idx);
+        say("%-10s %d\n", KEYS[i].name, KEYS[i].idx);
 }
 
 static void cmd_effects(void)
 {
     for (int i = 0; i < NEFFECTS; i++)
-        printf("%-10s %d\n", EFFECTS[i].name, EFFECTS[i].id);
-    printf("%-10s 0x80  (per-key custom mode)\n", "perkey");
+        say("%-10s %d\n", EFFECTS[i].name, EFFECTS[i].id);
+    say("%-10s 0x80  (per-key custom mode)\n", "perkey");
 }
 
 /* Preset colours — the vendor app palette (what FN+-> cycles through).
@@ -332,8 +344,8 @@ static const int NCOLORS = sizeof COLORS / sizeof COLORS[0];
 static void cmd_colors(void)
 {
     for (int i = 0; i < NCOLORS; i++)
-        printf("%-10s %d,%d,%d\n", COLORS[i].name, COLORS[i].rgb[0],
-               COLORS[i].rgb[1], COLORS[i].rgb[2]);
+        say("%-10s %d,%d,%d\n", COLORS[i].name, COLORS[i].rgb[0],
+            COLORS[i].rgb[1], COLORS[i].rgb[2]);
 }
 
 static const struct color_def *color_by_name(const char *name)
@@ -687,7 +699,8 @@ static int cmd_macro(int slots[64], const char *texts[64], int delays[64],
 static int cmd_reset(void)
 {
     uint8_t zero[576] = { 0 };
-    fprintf(stderr, "resetting keymap layers and macros to defaults...\n");
+    if (!g_quiet)
+        fprintf(stderr, "resetting keymap layers and macros to defaults...\n");
     if (write_layer(0x11, zero))
         return 1;
     if (write_layer(0x27, zero))
@@ -712,12 +725,12 @@ static int cmd_info(void)
             return 1;
     if (txn_end())
         return 1;
-    printf("state read (best effort, no reliable decode known):\n");
+    say("state read (best effort, no reliable decode known):\n");
     for (int i = 0; i < 9; i++) {
-        printf("page %d:", i);
+        say("page %d:", i);
         for (int j = 0; j < 16; j++)
-            printf(" %02x", pages[i][j]);
-        printf("\n");
+            say(" %02x", pages[i][j]);
+        say("\n");
     }
     return 0;
 }
@@ -733,6 +746,7 @@ static void usage(void)
         "\n"
         "options:\n"
         "  -d /dev/hidrawN   open this device instead of auto-detect\n"
+        "  -q, --quiet       suppress informational output (errors still shown)\n"
         "\n"
         "commands:\n"
         "  list                          list detected devices\n"
@@ -765,9 +779,18 @@ int main(int argc, char **argv)
 {
     const char *dev = NULL;
     int i = 1;
-    while (i < argc && argv[i][0] == '-' && argv[i][1] == 'd') {
-        dev = argv[i + 1];
-        i += 2;
+    while (i < argc) {
+        if (!strcmp(argv[i], "-d")) {
+            if (i + 1 >= argc)
+                usage();
+            dev = argv[i + 1];
+            i += 2;
+        } else if (!strcmp(argv[i], "-q") || !strcmp(argv[i], "--quiet")) {
+            g_quiet = 1;
+            i += 1;
+        } else {
+            break;
+        }
     }
     if (i >= argc)
         usage();
@@ -846,8 +869,8 @@ int main(int argc, char **argv)
         if (speed > 16) speed = 16;
         if (cmd_light(effect, rgb, random, brightness, speed, direction))
             return 1;
-        printf("light: effect=%d rgb=%d,%d,%d random=%d brightness=%d speed=%d\n",
-               effect, rgb[0], rgb[1], rgb[2], random, brightness, speed);
+        say("light: effect=%d rgb=%d,%d,%d random=%d brightness=%d speed=%d\n",
+            effect, rgb[0], rgb[1], rgb[2], random, brightness, speed);
         return 0;
     }
 
@@ -898,7 +921,7 @@ int main(int argc, char **argv)
         if (brightness > 16) brightness = 16;
         if (cmd_perkey(colors, have, brightness))
             return 1;
-        printf("perkey: saved and switched to per-key mode\n");
+        say("perkey: saved and switched to per-key mode\n");
         return 0;
     }
 
@@ -932,8 +955,8 @@ int main(int argc, char **argv)
         }
         if (cmd_remap(fn_layer, pairs, np))
             return 1;
-        printf("remap: %s layer written (%d entries)\n",
-               fn_layer ? "fn" : "top", np);
+        say("remap: %s layer written (%d entries)\n",
+            fn_layer ? "fn" : "top", np);
         return 0;
     }
 
@@ -977,9 +1000,9 @@ int main(int argc, char **argv)
         }
         if (cmd_macro(slots, texts, delays, nslots))
             return 1;
-        printf("macro: %d macro(s) written (slots 0..%d)\n", nslots,
-               nslots - 1);
-        printf("bind a key with: gmk67ctl remap -l top -k <key>=macro:<slot>\n");
+        say("macro: %d macro(s) written (slots 0..%d)\n", nslots,
+            nslots - 1);
+        say("bind a key with: gmk67ctl remap -l top -k <key>=macro:<slot>\n");
         return 0;
     }
 

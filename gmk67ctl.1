@@ -4,6 +4,7 @@ gmk67ctl \- CLI control for the Zuoya GMK67 keyboard (USB 05ac:024f)
 .SH SYNOPSIS
 .B gmk67ctl
 .RI [ \-d " device" ]
+.RI [ \-q " | " \-\-quiet ]
 .I command
 .RI [ options ]
 .SH DESCRIPTION
@@ -19,6 +20,10 @@ keyboard by USB cable.
 .TP
 .BI \-d " /dev/hidrawN"
 Open this device instead of auto-detecting.
+.TP
+.B \-q , \-\-quiet
+Suppress informational output (summaries, progress, lists). Errors and
+warnings are still printed.
 .SH COMMANDS
 .TP
 .B list
