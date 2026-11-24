@@ -48,13 +48,21 @@ Requirements: a C compiler and the kernel headers (for `linux/hidraw.h`):
 sudo pacman -S base-devel linux-headers
 ```
 
-Build:
+Build with make:
 
 ```
-gcc -Wall -O2 -o gmk67ctl gmk67ctl.c
+make
+sudo make install        # installs to /usr/local/bin + man page
 ```
 
-No other dependencies — it uses only libc and the `hidraw` ioctls.
+or directly:
+
+```
+gcc -Wall -Os -o gmk67ctl gmk67ctl.c
+```
+
+No other dependencies — it uses only libc and the `hidraw` ioctls. After
+installing, read the manual with `man gmk67ctl`.
 
 ## udev rule
 

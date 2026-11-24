@@ -1,0 +1,125 @@
+.TH Gmk67ctl 1 "November 2026" "gmk67ctl" "User Commands"
+.SH NAME
+gmk67ctl \- CLI control for the Zuoya GMK67 keyboard (USB 05ac:024f)
+.SH SYNOPSIS
+.B gmk67ctl
+.RI [ \-d " device" ]
+.I command
+.RI [ options ]
+.SH DESCRIPTION
+.B gmk67ctl
+controls the Zuoya GMK67 mechanical keyboard over wired USB, without any
+vendor software. It implements the reverse-engineered HID feature-report
+protocol (64-byte reports, no report ID, on interface 0; every command is a
+SET_REPORT followed by a GET_REPORT).
+.PP
+The 2.4G dongle and Bluetooth do not accept these commands \(em connect the
+keyboard by USB cable.
+.SH OPTIONS
+.TP
+.BI \-d " /dev/hidrawN"
+Open this device instead of auto-detecting.
+.SH COMMANDS
+.TP
+.B list
+List detected GMK67 devices.
+.TP
+.B keys
+List key names and their light indices.
+.TP
+.B effects
+List lighting effect names and ids.
+.TP
+.B info
+Request a state read (best effort; no reliable decode is known).
+.TP
+.BI light " \-e " effect " [ \-c " R,G,B " ] [ \-r ] [ \-b " 1\-16 " ] [ \-s " 1\-16 " ] [ \-d " 0\-3 ]
+Set the lighting effect.
+.B \-c
+sets the RGB colour (default 255,255,255),
+.B \-r
+uses random/rainbow colour,
+.B \-b
+sets brightness (1\-16),
+.B \-s
+sets speed (1\-16),
+.B \-d
+sets direction (0\-3). Use
+.B \-e off
+to turn the backlight off.
+.TP
+.BI perkey " \-k " key = R,G,B " ... [ \-\-all " R,G,B " ] [ \-\-brightness " 1\-16 ]
+Set per-key colours and switch the keyboard into per-key mode.
+.B \-\-all
+sets every key to one colour.
+.TP
+.BI remap " \-l " top | fn " \-k " key = target " ..."
+Remap keys. The target is a key name, a media name (volup, voldown, mute,
+playpause, ...), macro:<slot>, or
+.BR none .
+Writing a layer replaces the whole table \(em unlisted keys return to their
+default function. Note: on stock firmware HFD801 V1.00, only key-to-key
+targets take effect; media and macro targets are written but ignored by the
+firmware (a note is printed).
+.TP
+.BI macro " \-k " key " \-t " 'text' " [ \-d " ms " ] ..."
+Write text macros (letters, digits, symbols and {ENTER}, {TAB} etc. tokens).
+Slots are assigned 0..n\-1 in order; this replaces all macros. Bind a slot
+with
+.BR "remap \-k key=macro:<slot>" .
+On stock firmware HFD801 V1.00 macro bindings are ignored by the keyboard.
+.TP
+.B reset
+Restore default keymaps (top and Fn layers) and clear all macros.
+.SH EXAMPLES
+.TP
+Lighting effect (breathing blue):
+.B gmk67ctl light \-e breath \-c 0,200,255 \-b 12 \-s 8
+.TP
+Per-key colours:
+.B gmk67ctl perkey \-k esc=255,0,0 \-k enter=0,0,255 \-\-all 40,40,40
+.TP
+Remap PgUp to Home:
+.B gmk67ctl remap \-l top \-k pgup=home
+.TP
+Restore defaults:
+.B gmk67ctl reset
+.SH NOTES
+.IP \(bu 2
+.I /dev/hidraw*
+is root-only by default; add a udev rule so the
+.I input
+group can access the keyboard:
+.IP
+.nf
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="05ac", \\
+  ATTRS{idProduct}=="024f", MODE="0660", GROUP="input"
+.fi
+.IP
+e.g. saved as /etc/udev/rules.d/99-gmk67.rules, then
+.B udevadm control \-\-reload\-rules && udevadm trigger
+.IP \(bu 2
+Your user must be in the
+.I input
+group.
+.IP \(bu 2
+Writing a keymap layer or the macro area replaces the whole table/area.
+.IP \(bu 2
+The two status LEDs next to Fn and the rotary knob are not addressable.
+.IP \(bu 2
+The USB polling rate (1000 Hz) cannot be changed.
+.SH FILES
+.TP
+.I /dev/hidrawN
+HID raw device nodes for the keyboard.
+.TP
+.I /etc/udev/rules.d/99-gmk67.rules
+Example udev rule for group access.
+.SH SEE ALSO
+.BR hidraw (7),
+.BR udev (7)
+.SH AUTHOR
+Written for the GMK67; protocol reverse-engineered by
+.I bitten-security/zuoya-gmk67
+and
+.IR yasasgit/gmk67-openrgb .
