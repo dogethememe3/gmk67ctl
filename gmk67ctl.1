@@ -4,10 +4,8 @@ gmk67ctl \- CLI control for the Zuoya GMK67 keyboard (USB 05ac:024f)
 .SH SYNOPSIS
 .B gmk67ctl
 .RI [ \-d " device" ]
-.I command
+.RB [ command ]
 .RI [ options ]
-.TP
-.RI [ \-q " | " \-\-quiet ]
 .TP
 .RI [ \-q " | " \-\-quiet ]
 .SH DESCRIPTION
@@ -47,7 +45,13 @@ and
 .B info
 Request a state read (best effort; no reliable decode is known).
 .TP
-.BI light " [ \-e " effect " ] [ \-c " R,G,B|name " ] [ \-r ] [ \-b " 0\-16 " ] [ \-s " 0\-16 " ] [ \-d " 0\-3 ]
+.B status
+Show the device and the options last set by gmk67ctl (the keyboard cannot
+report them). Running
+.B gmk67ctl
+without a command shows the same output.
+.TP
+.BI light " [ \-e " effect " ] [ \-c " R,G,B|name " ] [ \-r ] [ \-b " 0\-16 " ] [ \-s " 0\-16 " ] [ \-d " 0\-3 " ] [ \-h ]
 Set the lighting.
 .B \-c
 sets the colour: a preset name
@@ -67,6 +71,10 @@ factory defaults (static, 255,255,255) apply when nothing was set yet.
 Use
 .B \-e off
 to turn the backlight off.
+.B \-h
+and
+.B \-\-help
+print the full option list.
 .TP
 .BI perkey " \-k " key = R,G,B|name " ... [ \-\-all " R,G,B|name " ] [ \-\-brightness " 0\-16 ]
 Set per-key colours and switch the keyboard into per-key mode.

@@ -54,7 +54,7 @@ _gmk67ctl() {
             COMPREPLY=( $(compgen -W "0 1 2 3" -- "$cur") )
             return 0 ;;
         esac
-        COMPREPLY=( $(compgen -W "-e -c -r -b -s -d -q --quiet" -- "$cur") )
+        COMPREPLY=( $(compgen -W "-e -c -r -b -s -d -h --help -q --quiet" -- "$cur") )
         return 0 ;;
     perkey)
         case "$prev" in

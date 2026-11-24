@@ -58,6 +58,8 @@ _gmk67ctl() {
                 '-b[brightness 0-16]: :_gmk67ctl_num16' \
                 '-s[speed 0-16]: :_gmk67ctl_num16' \
                 '-d[direction 0-3]: :_gmk67ctl_num4' \
+                '-h[show light options]' \
+                '--help[show light options]' \
                 '-q[suppress informational output]' \
                 '--quiet[suppress informational output]'
             ;;

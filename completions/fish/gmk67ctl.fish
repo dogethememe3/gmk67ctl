@@ -62,6 +62,8 @@ complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
     -s s -d "Speed 0-16" -a "(seq 0 16)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
     -s d -d "Direction 0-3" -a "(seq 0 3)"
+complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f \
+    -s h -l help -d "Show light options"
 
 # perkey
 complete -c gmk67ctl -n "__fish_seen_subcommand_from perkey" -f -r \

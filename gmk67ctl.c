@@ -531,7 +531,7 @@ static int cmd_light(int effect, int rgb[3], int random, int brightness,
     page[3] = rgb[2];
     page[8] = random ? 1 : 0;
     page[9] = brightness;   /* 0..16 */
-    page[10] = speed;       /* 1..16 */
+    page[10] = speed;       /* 0..16 */
     page[11] = direction;
     page[14] = 0xaa;
     page[15] = 0x55;
@@ -544,6 +544,23 @@ static int cmd_light(int effect, int rgb[3], int random, int brightness,
     if (send(page, RS))
         return 1;
     return txn_end();
+}
+
+static void light_help(void)
+{
+    puts(
+        "gmk67ctl light [-e <effect>] [-c R,G,B|name] [-r] [-b <0-16>] [-s <0-16>] [-d <0-3>]\n"
+        "\n"
+        "  -e <effect>   effect name or id (see `gmk67ctl effects`); `off` turns the light off\n"
+        "  -c <colour>   preset name (see `gmk67ctl colors`) or R,G,B\n"
+        "  -r            random/rainbow colour\n"
+        "  -b <0-16>     brightness; 0 turns the light off\n"
+        "  -s <0-16>     speed; 0 freezes the animation\n"
+        "  -d <0-3>      direction\n"
+        "  -h, --help    show this help\n"
+        "\n"
+        "  Any option omitted keeps the last value set by gmk67ctl\n"
+        "  (factory defaults when nothing was set yet).\n");
 }
 
 static int parse_color(const char *s, int rgb[3])
@@ -990,9 +1007,10 @@ static void usage(void)
         "  info                          request a state read (best effort)\n"
         "  status                        show device and the options last\n"
         "                                set by gmk67ctl (the keyboard\n"
-        "                                cannot report them)\n"
+        "                                cannot report them); also shown\n"
+        "                                when run without a command\n"
         "\n"
-        "  light [-e <effect>] [-c R,G,B|name] [-r] [-b <0-16>] [-s <0-16>] [-d <0-3>]\n"
+        "  light [-e <effect>] [-c R,G,B|name] [-r] [-b <0-16>] [-s <0-16>] [-d <0-3>] [-h]\n"
         "          set lighting; -c takes a name (see `colors`) or R,G,B;\n"
         "          -b 0 turns the light off, -s 0 freezes the animation;\n"
         "          any option omitted keeps the last value set by gmk67ctl\n"
@@ -1044,8 +1062,10 @@ int main(int argc, char **argv)
         dev = argv[i + 1];
         i += 2;
     }
-    if (i >= argc)
-        usage();
+    if (i >= argc) {
+        cmd_status(dev); /* no command: show status */
+        return 0;
+    }
     const char *cmd = argv[i++];
 
     if (!strcmp(cmd, "list")) {
@@ -1078,6 +1098,11 @@ int main(int argc, char **argv)
         return cmd_info();
 
     if (!strcmp(cmd, "light")) {
+        for (int j = i; j < argc; j++)
+            if (!strcmp(argv[j], "-h") || !strcmp(argv[j], "--help")) {
+                light_help();
+                return 0;
+            }
         int effect = -1, rgb[3] = { 255, 255, 255 }, random = 0;
         int brightness = 16, speed = 11, direction = 0;
         int have_color = 0, set_r = 0, set_b = 0, set_s = 0, set_d = 0;
