@@ -16,7 +16,7 @@ function __gmk67ctl_names
             printf '%s\n' static single-on single-off glittering falling \
                 colourful breath spectrum outward scrolling rolling \
                 rotating explode launch ripples flowing pulsating tilt \
-                shuttle off perkey
+                shuttle off
         case colors
             printf '%s\n' red orange yellow green cyan blue indigo purple \
                 magenta pink white black

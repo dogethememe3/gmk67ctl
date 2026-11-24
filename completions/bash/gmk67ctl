@@ -38,7 +38,7 @@ _gmk67ctl() {
             COMPREPLY=( $(compgen -W "$(_gmk67ctl_names effects \
                 'static single-on single-off glittering falling colourful \
                  breath spectrum outward scrolling rolling rotating explode \
-                 launch ripples flowing pulsating tilt shuttle off perkey')" \
+                 launch ripples flowing pulsating tilt shuttle off')" \
                 -- "$cur") )
             return 0 ;;
         -c)

@@ -9,7 +9,7 @@ _gmk67ctl_list() {
         case $1 in
         effects) a=(static single-on single-off glittering falling colourful \
                     breath spectrum outward scrolling rolling rotating explode \
-                    launch ripples flowing pulsating tilt shuttle off perkey) ;;
+                    launch ripples flowing pulsating tilt shuttle off) ;;
         colors)  a=(red orange yellow green cyan blue indigo purple magenta \
                     pink white black) ;;
         esac
