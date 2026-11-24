@@ -28,10 +28,10 @@ gmk67ctl info                          request a state read (best effort)
 gmk67ctl status                        show device and last-set options
 
 gmk67ctl light [-e <effect>] [-c R,G,B|#RRGGBB|name] [-r] [-b <0-16>] [-s <0-16>] [-d <0-3>] [-h]
-gmk67ctl perkey -k <key>[|<key>...]=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name] [--brightness <0-16>]
-gmk67ctl remap -l <top|fn> -k <key>=<target> ...
-gmk67ctl macro -k <key> -t '<text>' [-d <ms>] ...
-gmk67ctl reset                         restore default keymap, clear macros
+gmk67ctl perkey -k <key>[|<key>...]=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [-h]
+gmk67ctl remap -l <top|fn> -k <key>=<target> ... [-h]
+gmk67ctl macro -k <key> -t '<text>' [-d <ms>] ... [-h]
+gmk67ctl reset                         restore default keymap, macros and lighting
 ```
 
 - `light`: effects are `static`, `breath`, `spectrum`, `ripples`, ...

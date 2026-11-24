@@ -628,7 +628,7 @@ static void cmd_help(const char *cmd)
             "  Bind a key afterwards with: gmk67ctl remap -l top "
             "-k <key>=macro:<slot>\n");
     } else if (!strcmp(cmd, "reset")) {
-        puts("gmk67ctl reset\n\n  Restore the default keymap and clear all macros.\n  Also clears gmk67ctl's remembered light/perkey state.");
+        puts("gmk67ctl reset\n\n  Restore the default keymap, clear all macros, and reset the\n  lighting to factory defaults (static white). Also clears\n  gmk67ctl's remembered light/perkey state.");
     }
 }
 
@@ -671,6 +671,21 @@ bad:
 
 /* perkey: -k key[|key...]=R,G,B|#RRGGBB|name (repeatable),
  * --all R,G,B|#RRGGBB|name, --brightness <0-16> */
+static int write_perkey_area(uint8_t area[576])
+{
+    area[574] = 0xaa;
+    area[575] = 0x55;
+    if (txn_begin())
+        return 1;
+    uint8_t hdr[] = { 0x04, 0x23, 0, 0, 0, 0, 0, 0, 9 };
+    if (send(hdr, 9))
+        return 1;
+    for (int i = 0; i < 9; i++)
+        if (send(&area[i * RS], RS))
+            return 1;
+    return txn_end();
+}
+
 static int cmd_perkey(int colors[143][3], int have[143], int brightness)
 {
     uint8_t area[576] = { 0 };
@@ -681,18 +696,8 @@ static int cmd_perkey(int colors[143][3], int have[143], int brightness)
             area[i * 4 + 2] = colors[i][1];
             area[i * 4 + 3] = colors[i][2];
         }
-    area[574] = 0xaa;
-    area[575] = 0x55;
 
-    if (txn_begin())
-        return 1;
-    uint8_t hdr[] = { 0x04, 0x23, 0, 0, 0, 0, 0, 0, 9 };
-    if (send(hdr, 9))
-        return 1;
-    for (int i = 0; i < 9; i++)
-        if (send(&area[i * RS], RS))
-            return 1;
-    if (txn_end())
+    if (write_perkey_area(area))
         return 1;
 
     /* switch to per-key custom mode (0x80) */
@@ -969,15 +974,24 @@ static int cmd_reset(void)
 {
     uint8_t zero[576] = { 0 };
     if (!g_quiet)
-        fprintf(stderr, "resetting keymap layers and macros to defaults...\n");
+        fprintf(stderr, "resetting keymap layers, macros and lighting to defaults...\n");
     if (write_layer(0x11, zero))
         return 1;
     if (write_layer(0x27, zero))
         return 1;
+    /* clear the per-key colour area so custom mode starts empty */
+    if (write_perkey_area(zero))
+        return 1;
     int slots[64] = { 0 };
     const char *texts[64] = { "" };
     int delays[64] = { 0 };
-    return cmd_macro(slots, texts, delays, 1);
+    if (cmd_macro(slots, texts, delays, 1))
+        return 1;
+    /* restore factory-default lighting (static white, brightness 16,
+     * speed 11); sending a normal effect also switches the keyboard out
+     * of per-key custom mode (0x80) */
+    int white[3] = { 255, 255, 255 };
+    return cmd_light(1, white, 0, 16, 11, 0);
 }
 
 /* The one read the keyboard offers: 04 f5 + 9 pages = the 576-byte
@@ -1123,7 +1137,8 @@ static void usage(void)
         "          text macros: letters/digits/symbols + {ENTER} {TAB} etc.\n"
         "          slots are assigned 0..n-1 in order; replaces all macros\n"
         "\n"
-        "  reset                         restore default keymap and clear macros\n"
+        "  reset                         restore default keymap, macros and\n"
+        "                                lighting to factory defaults\n"
         "\n"
         "notes:\n"
         "  The keyboard cannot report its lighting state, so gmk67ctl\n"
