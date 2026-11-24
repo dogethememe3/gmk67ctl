@@ -6,8 +6,10 @@ over wired USB. Media-key and macro targets are implemented too, but the
 stock firmware (HFD801 V1.00) ignores them — see *Notes / limitations*.
 
 No vendor software required. The protocol was reverse-engineered from the
-vendor driver's HID traffic (see `bitten-security/zuoya-gmk67` and
-`yasasgit/gmk67-openrgb` for the full write-ups) and verified on hardware.
+vendor driver's HID traffic (see
+[bitten-security/zuoya-gmk67](https://github.com/bitten-security/zuoya-gmk67)
+and [yasasgit/gmk67-openrgb](https://github.com/yasasgit/gmk67-openrgb)
+for the full write-ups) and verified on hardware.
 The keyboard talks 64-byte HID feature reports (no report ID) on interface
 0; every command is a `SET_REPORT` followed by a `GET_REPORT`.
 
@@ -17,14 +19,16 @@ keyboard by USB cable.
 ## Commands
 
 ```
+gmk67ctl                               show status (same as `status`)
 gmk67ctl list                          list detected devices
 gmk67ctl keys                          list key names and light indices
 gmk67ctl effects                       list lighting effect names/ids
 gmk67ctl colors                       list preset colour names
 gmk67ctl info                          request a state read (best effort)
+gmk67ctl status                        show device and last-set options
 
-gmk67ctl light [-e <effect>] [-c R,G,B|name] [-r] [-b <1-16>] [-s <1-16>] [-d <0-3>]
-gmk67ctl perkey -k <key>=R,G,B ... [--all R,G,B] [--brightness <1-16>]
+gmk67ctl light [-e <effect>] [-c R,G,B|name] [-r] [-b <0-16>] [-s <0-16>] [-d <0-3>] [-h]
+gmk67ctl perkey -k <key>=R,G,B|name ... [--all R,G,B|name] [--brightness <0-16>]
 gmk67ctl remap -l <top|fn> -k <key>=<target> ...
 gmk67ctl macro -k <key> -t '<text>' [-d <ms>] ...
 gmk67ctl reset                         restore default keymap, clear macros
@@ -33,17 +37,22 @@ gmk67ctl reset                         restore default keymap, clear macros
 - `light`: effects are `static`, `breath`, `spectrum`, `ripples`, ...
   (`-e off` turns the backlight off); `-c` takes a preset name (`red`,
   `blue`, `white`, ... — see `gmk67ctl colors`) or an explicit `R,G,B`;
-  `-r` = random/rainbow colour. The keyboard cannot report its active
-  effect, so the last effect set with `-e` is remembered in
-  `~/.config/gmk67ctl/effect` and reused when `-c` is given without `-e`
-  (falls back to `static` if nothing was set; cleared by `reset`).
-- `perkey`: saves per-key colours and switches the keyboard into per-key
-  mode (effect `0x80`).
+  `-r` = random/rainbow colour; `-b 0` turns the light off, `-s 0` freezes
+  the animation in place. Every option is optional: any omitted value keeps
+  the last value set by gmk67ctl (factory defaults when nothing was set),
+  so `light -b 10` only changes the brightness. `light -h` prints all
+  options.
+- `perkey`: `-k` and `--all` take a preset name or `R,G,B`; saves per-key
+  colours, sets the per-key brightness (`--brightness 0` turns the key
+  lights off) and switches the keyboard into per-key mode (effect `0x80`).
 - `remap`: `<target>` is a key name, a media name (`volup`, `mute`,
   `playpause`, ...), `macro:<slot>` or `none`. Writing a layer replaces the
   whole table — unlisted keys return to their default function.
 - `macro`: text macros (`hello {ENTER} world`); slots are assigned in order.
   Bind one with `remap -k <key>=macro:<slot>`.
+- `status`: shows the device and the options last set by gmk67ctl (the
+  keyboard cannot report its own state); also shown when gmk67ctl is run
+  without a command.
 - `-d /dev/hidrawN`: open a specific device instead of auto-detect.
 - `-q` / `--quiet`: suppress informational output (summaries, progress,
   lists); errors and warnings are still printed. Accepted anywhere on the
@@ -126,3 +135,10 @@ then re-login). Without the rule, run the tool with `sudo`.
   ignores them on both layers — the tool prints a note when you write them.
   For media keys, an OS-level tool such as `input-remapper` works around
   this.
+- In Windows mode, `Fn+1..12` emits media events (screen brightness,
+  volume, ...) instead of F-keys; the macOS-mode switch fixes the F-keys
+  but breaks the modifier keys. An OS-level workaround is
+  [keyd](https://github.com/rvaiya/keyd) — a ready-made GMK67 config
+  (media keys → F1–F12, capslock overload, volume knob via `Meta+knob`)
+  lives in this
+  [gist](https://gist.github.com/Joao-Peterson/d9b327b17933a128ee6d94c4c418df0c).
