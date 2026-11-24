@@ -63,6 +63,37 @@ gmk67ctl reset                         restore default keymap, clear macros
   lists); errors and warnings are still printed. Accepted anywhere on the
   command line.
 
+## Examples
+
+```
+# lighting
+gmk67ctl light -e spectrum -c blue     # blue spectrum
+gmk67ctl light -c #ff8000              # change only the colour
+gmk67ctl light -e breath -b 10 -s 5    # breath, dimmer, faster
+gmk67ctl light -r                      # random/rainbow colour
+gmk67ctl light -e off                  # backlight off
+gmk67ctl light -b 0                    # also off (brightness 0)
+
+# per-key colours
+gmk67ctl perkey -k a=red               # one key
+gmk67ctl perkey -k 'a|s|d|f=blue'      # several keys, one colour
+gmk67ctl perkey -k caps=white -k enter=green
+gmk67ctl perkey --all 20,20,20 --brightness 8   # dim every key
+
+# remapping (each write replaces the whole layer table)
+gmk67ctl remap -l top -k esc=caps -k caps=esc   # swap Esc/Caps
+gmk67ctl remap -l top -k lctrl=none             # kill a key
+gmk67ctl remap -l fn  -k 1=volup -k 2=voldown   # Fn row to media keys
+gmk67ctl remap -l top -k fn=macro:0             # bind a macro slot
+
+# macros (slots assigned in order; bind one with remap)
+gmk67ctl macro -k fn -t 'hello {ENTER} world'
+gmk67ctl macro -k lalt -t '{CTRL}{C}' -d 100    # 100 ms pause after
+
+# multiple keyboards
+gmk67ctl -d /dev/hidraw2 light -e breath
+```
+
 ## Compiling (Arch Linux)
 
 Requirements: a C compiler and the kernel headers (for `linux/hidraw.h`):
