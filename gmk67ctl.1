@@ -137,9 +137,11 @@ reset the lighting to factory defaults (static white, brightness 16,
 speed 11). Sending a normal effect also switches the keyboard out of
 per-key custom mode.
 .B \-\-perkey
-only clears the per-key colour area on the keyboard (and exits per-key
-custom mode by sending factory-default lighting); keymaps, macros and
-the saved state are untouched.
+only clears the per-key colours: the per-key colour area on the
+keyboard (exiting per-key custom mode via factory-default lighting)
+and the saved per-key state file
+.I ~/.config/gmk67ctl/perkey .
+Keymaps, macros and the effect state are untouched.
 The saved state in
 .I ~/.config/gmk67ctl/
 is kept, so

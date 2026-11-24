@@ -623,7 +623,7 @@ static void cmd_help(const char *cmd)
             "  Bind a key afterwards with: gmk67ctl remap -l top "
             "-k <key>=macro:<slot>\n");
     } else if (!strcmp(cmd, "reset")) {
-        puts("gmk67ctl reset [--perkey]\n\n  Restore the default keymap, clear all macros, and reset the\n  lighting to factory defaults (static white). Saved state in\n  ~/.config/gmk67ctl/ is kept; use `restore` to re-apply it.\n\n  --perkey            only clear the per-key colours on the keyboard\n                      (and exit per-key mode); keymaps, macros and\n                      saved state are untouched\n  -h, --help          show this help");
+        puts("gmk67ctl reset [--perkey]\n\n  Restore the default keymap, clear all macros, and reset the\n  lighting to factory defaults (static white). Saved state in\n  ~/.config/gmk67ctl/ is kept; use `restore` to re-apply it.\n\n  --perkey            only clear the per-key colours: the per-key area on the keyboard (and exit per-key mode) plus the saved per-key state; keymaps, macros and the effect state are untouched\n  -h, --help          show this help");
     } else if (!strcmp(cmd, "restore")) {
         puts("gmk67ctl restore [--perkey]\n\n  Re-apply the last lighting state saved in\n  ~/.config/gmk67ctl/ to the keyboard.\n\n  --perkey            also restore per-key colours, applied last so the\n  keyboard ends up in per-key mode\n  -h, --help          show this help");
     }
@@ -1177,7 +1177,8 @@ static void usage(void)
         "  reset [--perkey]              restore default keymap, macros and\n"
         "                                lighting to factory defaults;\n"
         "                                --perkey only clears the per-key\n"
-        "                                colours on the keyboard\n"
+        "                                colours (keyboard and saved\n"
+        "                                state)\n"
         "  restore [--perkey]            re-apply the last lighting state\n"
         "                                saved in ~/.config/gmk67ctl/;\n"
         "                                --perkey also restores per-key\n"
@@ -1525,7 +1526,11 @@ int main(int argc, char **argv)
         if (perkey) {
             if (!g_quiet)
                 fprintf(stderr, "clearing per-key colours...\n");
-            return reset_perkey();
+            if (reset_perkey())
+                return 1;
+            state_unlink("perkey");
+            say("reset: saved per-key state cleared\n");
+            return 0;
         }
         return cmd_reset();
     }

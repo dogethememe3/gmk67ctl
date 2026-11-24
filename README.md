@@ -33,6 +33,7 @@ gmk67ctl remap -l <top|fn> -k <key>=<target> ... [-h]
 gmk67ctl macro -k <key> -t '<text>' [-d <ms>] ... [-h]
 gmk67ctl reset [--perkey]               restore default keymap, macros and lighting;
                                         --perkey only clears the per-key colours
+                                        (keyboard and saved state)
 gmk67ctl restore [--perkey]             re-apply last saved lighting state;
                                         --perkey also restores per-key colours
 ```

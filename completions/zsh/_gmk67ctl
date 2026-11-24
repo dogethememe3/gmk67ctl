@@ -97,7 +97,7 @@ _gmk67ctl() {
             ;;
         reset)
             _arguments \
-                '--perkey[only clear the per-key colours on the keyboard]' \
+                '--perkey[clear per-key colours (keyboard and saved state)]' \
                 '-h[show reset options]' \
                 '--help[show reset options]' \
                 '-q[suppress informational output]' \
