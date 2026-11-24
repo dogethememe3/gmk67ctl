@@ -45,7 +45,7 @@ List the preset colour names accepted by
 .B info
 Request a state read (best effort; no reliable decode is known).
 .TP
-.BI light " [ \-e " effect " ] [ \-c " R,G,B|name " ] [ \-r ] [ \-b " 1\-16 " ] [ \-s " 1\-16 " ] [ \-d " 0\-3 ]
+.BI light " [ \-e " effect " ] [ \-c " R,G,B|name " ] [ \-r ] [ \-b " 0\-16 " ] [ \-s " 1\-16 " ] [ \-d " 0\-3 ]
 Set the lighting.
 .B \-c
 sets the colour: a preset name
@@ -55,7 +55,7 @@ or an explicit
 .B \-r
 uses random/rainbow colour,
 .B \-b
-sets brightness (1\-16),
+sets brightness (0\-16; 0 turns the light off),
 .B \-s
 sets speed (1\-16),
 .B \-d

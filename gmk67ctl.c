@@ -530,7 +530,7 @@ static int cmd_light(int effect, int rgb[3], int random, int brightness,
     page[2] = rgb[1];
     page[3] = rgb[2];
     page[8] = random ? 1 : 0;
-    page[9] = brightness;   /* 1..16 */
+    page[9] = brightness;   /* 0..16 */
     page[10] = speed;       /* 1..16 */
     page[11] = direction;
     page[14] = 0xaa;
@@ -992,10 +992,10 @@ static void usage(void)
         "                                set by gmk67ctl (the keyboard\n"
         "                                cannot report them)\n"
         "\n"
-        "  light [-e <effect>] [-c R,G,B|name] [-r] [-b <1-16>] [-s <1-16>] [-d <0-3>]\n"
+        "  light [-e <effect>] [-c R,G,B|name] [-r] [-b <0-16>] [-s <1-16>] [-d <0-3>]\n"
         "          set lighting; -c takes a name (see `colors`) or R,G,B;\n"
-        "          any option omitted keeps the last value set by gmk67ctl\n"
-        "          (factory defaults when nothing was set yet)\n"
+        "          -b 0 turns the light off; any option omitted keeps the\n"
+        "          last value set by gmk67ctl (factory defaults when none)\n"
         "\n"
         "  perkey -k <key>=R,G,B ... [--all R,G,B] [--brightness <1-16>]\n"
         "          set per-key colours and switch to per-key mode\n"
@@ -1140,7 +1140,7 @@ int main(int argc, char **argv)
         }
         if (effect < 0)
             effect = 1; /* no remembered effect: static/solid */
-        if (brightness < 1) brightness = 1;
+        if (brightness < 0) brightness = 0;
         if (brightness > 16) brightness = 16;
         if (speed < 1) speed = 1;
         if (speed > 16) speed = 16;
