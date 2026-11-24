@@ -5,6 +5,10 @@ DESTDIR ?=
 BINDIR  = $(DESTDIR)$(PREFIX)/bin
 MANDIR  = $(DESTDIR)$(PREFIX)/share/man
 MAN1DIR = $(MANDIR)/man1
+SHARE   = $(DESTDIR)$(PREFIX)/share
+BASHDIR = $(SHARE)/bash-completion/completions
+ZSHDIR  = $(SHARE)/zsh/site-functions
+FISHDIR = $(SHARE)/fish/vendor_completions.d
 
 .PHONY: all install uninstall clean
 
@@ -18,10 +22,17 @@ install: gmk67ctl gmk67ctl.1
 	install -m 755 gmk67ctl $(BINDIR)/gmk67ctl
 	install -d $(MAN1DIR)
 	install -m 644 gmk67ctl.1 $(MAN1DIR)/gmk67ctl.1
+	install -d $(BASHDIR) $(ZSHDIR) $(FISHDIR)
+	install -m 644 completions/bash/gmk67ctl $(BASHDIR)/gmk67ctl
+	install -m 644 completions/zsh/_gmk67ctl $(ZSHDIR)/_gmk67ctl
+	install -m 644 completions/fish/gmk67ctl.fish $(FISHDIR)/gmk67ctl.fish
 
 uninstall:
 	rm -f $(BINDIR)/gmk67ctl
 	rm -f $(MAN1DIR)/gmk67ctl.1
+	rm -f $(BASHDIR)/gmk67ctl
+	rm -f $(ZSHDIR)/_gmk67ctl
+	rm -f $(FISHDIR)/gmk67ctl.fish
 
 clean:
 	rm -f gmk67ctl

@@ -1,0 +1,109 @@
+# Bash completion for gmk67ctl (Zuoya GMK67 keyboard control)
+
+_gmk67ctl() {
+    local cur prev cmd cmdidx i
+    cur="${COMP_WORDS[COMP_CWORD]}"
+    prev="${COMP_WORDS[COMP_CWORD-1]}"
+
+    # Index of the subcommand word (first non-flag word), skipping leading
+    # global flags (-d <dev>, -q/--quiet).
+    cmdidx=-1
+    for (( i = 1; i < COMP_CWORD; i++ )); do
+        case "${COMP_WORDS[i]}" in
+        -d) (( i++ )) ;;        # skip the device value too
+        -q|--quiet) ;;
+        -*) ;;
+        *) cmdidx=$i; break ;;
+        esac
+    done
+
+    # Completing the subcommand itself (or nothing typed yet): offer
+    # command names + global flags.
+    if (( cmdidx == -1 || cmdidx == COMP_CWORD )); then
+        if [[ "$prev" == "-d" ]]; then
+            COMPREPLY=( $(compgen -f /dev/hidraw* -- "$cur") )
+            return 0
+        fi
+        COMPREPLY=( $(compgen -W \
+            "list keys effects colors info light perkey remap macro reset \
+             -d -q --quiet" -- "$cur") )
+        return 0
+    fi
+
+    cmd="${COMP_WORDS[cmdidx]}"
+    case "$cmd" in
+    light)
+        case "$prev" in
+        -e)
+            COMPREPLY=( $(compgen -W "$(_gmk67ctl_names effects \
+                'static single-on single-off glittering falling colourful \
+                 breath spectrum outward scrolling rolling rotating explode \
+                 launch ripples flowing pulsating tilt shuttle off perkey')" \
+                -- "$cur") )
+            return 0 ;;
+        -c)
+            COMPREPLY=( $(compgen -W "$(_gmk67ctl_names colors \
+                'red orange yellow green cyan blue indigo purple magenta \
+                 pink white black')" -- "$cur") )
+            return 0 ;;
+        -b|-s)
+            COMPREPLY=( $(compgen -W "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16" \
+                -- "$cur") )
+            return 0 ;;
+        -d)
+            COMPREPLY=( $(compgen -W "0 1 2 3" -- "$cur") )
+            return 0 ;;
+        esac
+        COMPREPLY=( $(compgen -W "-e -c -r -b -s -d -q --quiet" -- "$cur") )
+        return 0 ;;
+    perkey)
+        case "$prev" in
+        -k)
+            COMPREPLY=( $(compgen -W "$(_gmk67ctl_names keys '')" -- "$cur") )
+            return 0 ;;
+        --brightness)
+            COMPREPLY=( $(compgen -W "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16" \
+                -- "$cur") )
+            return 0 ;;
+        esac
+        COMPREPLY=( $(compgen -W "-k --all --brightness -q --quiet" -- "$cur") )
+        return 0 ;;
+    remap)
+        case "$prev" in
+        -l)
+            COMPREPLY=( $(compgen -W "top fn" -- "$cur") )
+            return 0 ;;
+        -k)
+            COMPREPLY=( $(compgen -W "$(_gmk67ctl_names keys '')" -- "$cur") )
+            return 0 ;;
+        esac
+        COMPREPLY=( $(compgen -W "-l -k -q --quiet" -- "$cur") )
+        return 0 ;;
+    macro)
+        case "$prev" in
+        -k)
+            COMPREPLY=( $(compgen -W "$(_gmk67ctl_names keys '')" -- "$cur") )
+            return 0 ;;
+        -d)
+            COMPREPLY=( $(compgen -W "0 10 20 50 100 200 500 1000" -- "$cur") )
+            return 0 ;;
+        esac
+        COMPREPLY=( $(compgen -W "-k -t -d -q --quiet" -- "$cur") )
+        return 0 ;;
+    esac
+    return 0
+}
+
+# Print the first column of `gmk67ctl <cmd>`; fall back to $2 when the
+# binary is not on the PATH or fails.
+_gmk67ctl_names() {
+    local out
+    out="$(gmk67ctl "$1" 2>/dev/null | awk '{print $1}')"
+    if [[ -n "$out" ]]; then
+        printf '%s' "$out"
+    else
+        printf '%s' "$2"
+    fi
+}
+
+complete -F _gmk67ctl gmk67ctl

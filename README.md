@@ -61,7 +61,7 @@ Build with make:
 
 ```
 make
-sudo make install        # installs to /usr/local/bin + man page
+sudo make install        # installs to /usr/local/bin + man page + completions
 ```
 
 or directly:
@@ -72,6 +72,25 @@ gcc -Wall -Os -o gmk67ctl gmk67ctl.c
 
 No other dependencies — it uses only libc and the `hidraw` ioctls. After
 installing, read the manual with `man gmk67ctl`.
+
+## Shell completion
+
+Bash, zsh and fish completions are installed by `make install` into the
+standard auto-loaded locations:
+
+```
+$(PREFIX)/share/bash-completion/completions/gmk67ctl
+$(PREFIX)/share/zsh/site-functions/_gmk67ctl
+$(PREFIX)/share/fish/vendor_completions.d/gmk67ctl.fish
+```
+
+They complete subcommands, flags and their values — effect names, key
+names, preset colours, brightness/speed ranges and `/dev/hidraw*`
+devices. Effect, key and colour candidates are read live from the binary
+(`gmk67ctl effects`, `keys`, `colors`), so they always match what the
+tool accepts. No manual sourcing is needed; the shells pick the files up
+automatically on the next login (bash requires the `bash-completion`
+package).
 
 ## udev rule
 

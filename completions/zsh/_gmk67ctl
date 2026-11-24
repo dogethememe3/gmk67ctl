@@ -1,0 +1,91 @@
+#compdef gmk67ctl
+# zsh completion for gmk67ctl (Zuoya GMK67 keyboard control)
+
+# First column of `gmk67ctl <cmd>`, with a static fallback.
+_gmk67ctl_list() {
+    local -a a
+    a=(${(f)"$(gmk67ctl "$1" 2>/dev/null | awk '{print $1}')"})
+    if (( ! ${#a} )); then
+        case $1 in
+        effects) a=(static single-on single-off glittering falling colourful \
+                    breath spectrum outward scrolling rolling rotating explode \
+                    launch ripples flowing pulsating tilt shuttle off perkey) ;;
+        colors)  a=(red orange yellow green cyan blue indigo purple magenta \
+                    pink white black) ;;
+        esac
+    fi
+    printf '%s\n' "${a[@]}"
+}
+
+_gmk67ctl_effects() { _values 'effect' $(_gmk67ctl_list effects) }
+_gmk67ctl_colors()  { _values 'colour' $(_gmk67ctl_list colors) }
+_gmk67ctl_keys()    { _values 'key'    $(_gmk67ctl_list keys) }
+_gmk67ctl_num16()   { _values 'value' {1..16} }
+_gmk67ctl_num4()    { _values 'value' {0..3} }
+
+_gmk67ctl() {
+    _arguments -C \
+        '-d[open this device]:device:_files -g /dev/hidraw*' \
+        '-q[suppress informational output]' \
+        '--quiet[suppress informational output]' \
+        '1: :->cmd' \
+        '*: :->arg' || return
+
+    case $state in
+    cmd)
+        _describe -t commands 'gmk67ctl command' \
+            'list:List detected devices' \
+            'keys:List key names and light indices' \
+            'effects:List lighting effect names/ids' \
+            'colors:List preset colour names' \
+            'info:Request a state read' \
+            'light:Set lighting effect' \
+            'perkey:Set per-key colours' \
+            'remap:Remap keys' \
+            'macro:Write text macros' \
+            'reset:Restore defaults, clear macros'
+        ;;
+    arg)
+        local cmd=${words[1]}
+        [[ $cmd == "-d" ]] && cmd=${words[3]}   # skip "-d <device>"
+        case $cmd in
+        light)
+            _arguments \
+                '-e[effect]: :_gmk67ctl_effects' \
+                '-c[colour (name or R,G,B)]: :_gmk67ctl_colors' \
+                '-r[random/rainbow colour]' \
+                '-b[brightness 1-16]: :_gmk67ctl_num16' \
+                '-s[speed 1-16]: :_gmk67ctl_num16' \
+                '-d[direction 0-3]: :_gmk67ctl_num4' \
+                '-q[suppress informational output]' \
+                '--quiet[suppress informational output]'
+            ;;
+        perkey)
+            _arguments \
+                '-k[key=R,G,B]: :_gmk67ctl_keys' \
+                '--all[set every key to one colour]: :_gmk67ctl_colors' \
+                '--brightness[brightness 1-16]: :_gmk67ctl_num16' \
+                '-q[suppress informational output]' \
+                '--quiet[suppress informational output]'
+            ;;
+        remap)
+            _arguments \
+                '-l[layer]: :-(top fn)' \
+                '-k[key=target]: :_gmk67ctl_keys' \
+                '-q[suppress informational output]' \
+                '--quiet[suppress informational output]'
+            ;;
+        macro)
+            _arguments \
+                '-k[key]: :_gmk67ctl_keys' \
+                '-t[macro text]' \
+                '-d[delay in ms]' \
+                '-q[suppress informational output]' \
+                '--quiet[suppress informational output]'
+            ;;
+        esac
+        ;;
+    esac
+}
+
+_gmk67ctl "$@"
