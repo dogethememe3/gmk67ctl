@@ -148,11 +148,6 @@ static int save_perkey(const int colors[143][3], const int have[143],
     return state_write("perkey", val);
 }
 
-static void clear_perkey(void)
-{
-    state_unlink("perkey");
-}
-
 /* Returns the number of custom keys, or -1 when nothing was set. */
 static int load_perkey(int colors[143][3], int have[143], int *brightness)
 {
@@ -628,7 +623,7 @@ static void cmd_help(const char *cmd)
             "  Bind a key afterwards with: gmk67ctl remap -l top "
             "-k <key>=macro:<slot>\n");
     } else if (!strcmp(cmd, "reset")) {
-        puts("gmk67ctl reset\n\n  Restore the default keymap, clear all macros, and reset the\n  lighting to factory defaults (static white). Also clears\n  gmk67ctl's remembered light/perkey state.");
+        puts("gmk67ctl reset\n\n  Restore the default keymap, clear all macros, and reset the\n  lighting to factory defaults (static white). Saved state in\n  ~/.config/gmk67ctl/ is kept; use `restore` to re-apply it.");
     } else if (!strcmp(cmd, "restore")) {
         puts("gmk67ctl restore\n\n  Re-apply the last lighting and per-key state saved in\n  ~/.config/gmk67ctl/ to the keyboard. Per-key is applied last,\n  so when both are saved the keyboard ends up in per-key mode.");
     }
@@ -1179,7 +1174,7 @@ static void usage(void)
         "  The keyboard cannot report its lighting state, so gmk67ctl\n"
         "  remembers the last values set with `light` in\n"
         "  ~/.config/gmk67ctl/effect; options omitted from a `light` call\n"
-        "  reuse them. `reset` clears it.\n");
+        "  reuse them.\n");
 }
 
 static int is_command(const char *c)
@@ -1503,14 +1498,8 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    if (!strcmp(cmd, "reset")) {
-        int rc = cmd_reset();
-        if (!rc) {
-            clear_effect();  /* keyboard back to factory defaults */
-            clear_perkey();
-        }
-        return rc;
-    }
+    if (!strcmp(cmd, "reset"))
+        return cmd_reset();
 
     if (!strcmp(cmd, "restore"))
         return cmd_restore();
