@@ -623,7 +623,7 @@ static void cmd_help(const char *cmd)
             "  Bind a key afterwards with: gmk67ctl remap -l top "
             "-k <key>=macro:<slot>\n");
     } else if (!strcmp(cmd, "reset")) {
-        puts("gmk67ctl reset [--perkey]\n\n  Restore the default keymap, clear all macros, and reset the\n  lighting to factory defaults (static white). Saved state in\n  ~/.config/gmk67ctl/ is kept; use `restore` to re-apply it.\n\n  --perkey            also delete the saved per-key state file\n  -h, --help          show this help");
+        puts("gmk67ctl reset\n\n  Restore the default keymap, clear all macros, and reset the\n  lighting to factory defaults (static white). Saved state in\n  ~/.config/gmk67ctl/ is kept; use `restore` to re-apply it.");
     } else if (!strcmp(cmd, "restore")) {
         puts("gmk67ctl restore [--perkey]\n\n  Re-apply the last lighting state saved in\n  ~/.config/gmk67ctl/ to the keyboard.\n\n  --perkey            also restore per-key colours, applied last so the\n  keyboard ends up in per-key mode\n  -h, --help          show this help");
     }
@@ -1168,10 +1168,8 @@ static void usage(void)
         "          text macros: letters/digits/symbols + {ENTER} {TAB} etc.\n"
         "          slots are assigned 0..n-1 in order; replaces all macros\n"
         "\n"
-        "  reset [--perkey]              restore default keymap, macros and\n"
-        "                                lighting to factory defaults;\n"
-        "                                --perkey also deletes the saved\n"
-        "                                per-key state\n"
+        "  reset                         restore default keymap, macros and\n"
+        "                                lighting to factory defaults\n"
         "  restore [--perkey]            re-apply the last lighting state\n"
         "                                saved in ~/.config/gmk67ctl/;\n"
         "                                --perkey also restores per-key\n"
@@ -1505,25 +1503,8 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    if (!strcmp(cmd, "reset")) {
-        int perkey = 0;
-        while (i < argc) {
-            if (!strcmp(argv[i], "--perkey"))
-                perkey = 1;
-            else {
-                fprintf(stderr, "bad reset option %s\n", argv[i]);
-                return 1;
-            }
-            i++;
-        }
-        if (cmd_reset())
-            return 1;
-        if (perkey) {
-            state_unlink("perkey");
-            say("reset: saved per-key state cleared\n");
-        }
-        return 0;
-    }
+    if (!strcmp(cmd, "reset"))
+        return cmd_reset();
 
     if (!strcmp(cmd, "restore")) {
         int perkey = 0;
