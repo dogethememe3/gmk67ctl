@@ -135,7 +135,11 @@ print this command's option list.
 Restore the default keymaps (top and Fn layers), clear all macros, and
 reset the lighting to factory defaults (static white, brightness 16,
 speed 11). Sending a normal effect also switches the keyboard out of
-per-key custom mode. The saved state in
+per-key custom mode.
+.B \-\-perkey
+also deletes the saved per-key state file
+.I ~/.config/gmk67ctl/perkey .
+The saved state in
 .I ~/.config/gmk67ctl/
 is kept, so
 .B restore

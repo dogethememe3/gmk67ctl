@@ -31,7 +31,8 @@ gmk67ctl light [-e <effect>] [-c R,G,B|#RRGGBB|name] [-r] [-b <0-16>] [-s <0-16>
 gmk67ctl perkey -k <key>[|<key>...]=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [-h]
 gmk67ctl remap -l <top|fn> -k <key>=<target> ... [-h]
 gmk67ctl macro -k <key> -t '<text>' [-d <ms>] ... [-h]
-gmk67ctl reset                         restore default keymap, macros and lighting
+gmk67ctl reset [--perkey]               restore default keymap, macros and lighting;
+                                        --perkey also deletes the saved per-key state
 gmk67ctl restore [--perkey]             re-apply last saved lighting state;
                                         --perkey also restores per-key colours
 ```

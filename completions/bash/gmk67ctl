@@ -90,6 +90,9 @@ _gmk67ctl() {
         esac
         COMPREPLY=( $(compgen -W "-k -t -d -h --help -q --quiet" -- "$cur") )
         return 0 ;;
+    reset)
+        COMPREPLY=( $(compgen -W "--perkey -h --help -q --quiet" -- "$cur") )
+        return 0 ;;
     restore)
         COMPREPLY=( $(compgen -W "--perkey -h --help -q --quiet" -- "$cur") )
         return 0 ;;
