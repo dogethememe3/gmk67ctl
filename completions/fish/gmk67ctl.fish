@@ -73,12 +73,16 @@ complete -c gmk67ctl -n "__fish_seen_subcommand_from perkey" -f -r \
     -l all -d "Set every key to one colour" -a "(__gmk67ctl_names colors)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from perkey" -f -r \
     -l brightness -d "Brightness 0-16" -a "(seq 0 16)"
+complete -c gmk67ctl -n "__fish_seen_subcommand_from perkey" -f \
+    -s h -l help -d "Show perkey options"
 
 # remap
 complete -c gmk67ctl -n "__fish_seen_subcommand_from remap" -f -r -s l -d "Layer" -a top
 complete -c gmk67ctl -n "__fish_seen_subcommand_from remap" -f -r -s l -d "Layer" -a fn
 complete -c gmk67ctl -n "__fish_seen_subcommand_from remap" -f -r \
     -s k -d "key=target" -a "(__gmk67ctl_names keys)"
+complete -c gmk67ctl -n "__fish_seen_subcommand_from remap" -f \
+    -s h -l help -d "Show remap options"
 
 # macro
 complete -c gmk67ctl -n "__fish_seen_subcommand_from macro" -f -r \
@@ -87,3 +91,5 @@ complete -c gmk67ctl -n "__fish_seen_subcommand_from macro" -f -r \
     -s t -d "Macro text"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from macro" -f -r \
     -s d -d "Delay in ms"
+complete -c gmk67ctl -n "__fish_seen_subcommand_from macro" -f \
+    -s h -l help -d "Show macro options"

@@ -28,7 +28,8 @@ Suppress informational output (summaries, progress, lists). Errors and
 warnings are still printed. May be given before or after the command name.
 .TP
 .B \-h , \-\-help
-Show usage and exit. Must precede the command name.
+Show help and exit. Given before the command name it shows the global
+usage; given after a command name it shows that command's help.
 .SH COMMANDS
 .TP
 .B list
@@ -86,7 +87,7 @@ and
 .B \-\-help
 print the full option list.
 .TP
-.BI perkey " \-k " key "[|" key "...]" = R,G,B|#RRGGBB|name " ... [ \-\-all " R,G,B|#RRGGBB|name " ] [ \-\-brightness " 0\-16 ]
+.BI perkey " \-k " key "[|" key "...]" = R,G,B|#RRGGBB|name " ... [ \-\-all " R,G,B|#RRGGBB|name " ] [ \-\-brightness " 0\-16 ] [ \-h ]
 Set per-key colours and switch the keyboard into per-key mode.
 The key part of
 .B \-k
@@ -101,8 +102,12 @@ Colours take a preset name (see
 sets every key to one colour.
 .B \-\-brightness
 sets the per-key brightness (0 turns the key lights off).
+.B \-h
+and
+.B \-\-help
+print this command's option list.
 .TP
-.BI remap " \-l " top | fn " \-k " key = target " ..."
+.BI remap " \-l " top | fn " \-k " key = target " ... [ \-h ]
 Remap keys. The target is a key name, a media name (volup, voldown, mute,
 playpause, ...), macro:<slot>, or
 .BR none .
@@ -110,13 +115,21 @@ Writing a layer replaces the whole table \(em unlisted keys return to their
 default function. Note: on stock firmware HFD801 V1.00, only key-to-key
 targets take effect; media and macro targets are written but ignored by the
 firmware (a note is printed).
+.B \-h
+and
+.B \-\-help
+print this command's option list.
 .TP
-.BI macro " \-k " key " \-t " 'text' " [ \-d " ms " ] ..."
+.BI macro " \-k " key " \-t " 'text' " [ \-d " ms " ] ... [ \-h ]
 Write text macros (letters, digits, symbols and {ENTER}, {TAB} etc. tokens).
 Slots are assigned 0..n\-1 in order; this replaces all macros. Bind a slot
 with
 .BR "remap \-k key=macro:<slot>" .
 On stock firmware HFD801 V1.00 macro bindings are ignored by the keyboard.
+.B \-h
+and
+.B \-\-help
+print this command's option list.
 .TP
 .B reset
 Restore default keymaps (top and Fn layers) and clear all macros.

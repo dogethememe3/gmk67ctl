@@ -70,6 +70,8 @@ _gmk67ctl() {
                 '-k[key[|key...]=R,G,B|#RRGGBB|name]: :_gmk67ctl_keys' \
                 '--all[set every key to one colour]: :_gmk67ctl_colors' \
                 '--brightness[brightness 0-16]: :_gmk67ctl_num16' \
+                '-h[show perkey options]' \
+                '--help[show perkey options]' \
                 '-q[suppress informational output]' \
                 '--quiet[suppress informational output]'
             ;;
@@ -77,6 +79,8 @@ _gmk67ctl() {
             _arguments \
                 '-l[layer]: :-(top fn)' \
                 '-k[key=target]: :_gmk67ctl_keys' \
+                '-h[show remap options]' \
+                '--help[show remap options]' \
                 '-q[suppress informational output]' \
                 '--quiet[suppress informational output]'
             ;;
@@ -85,6 +89,8 @@ _gmk67ctl() {
                 '-k[key]: :_gmk67ctl_keys' \
                 '-t[macro text]' \
                 '-d[delay in ms]' \
+                '-h[show macro options]' \
+                '--help[show macro options]' \
                 '-q[suppress informational output]' \
                 '--quiet[suppress informational output]'
             ;;

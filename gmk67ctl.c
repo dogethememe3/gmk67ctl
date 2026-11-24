@@ -572,6 +572,66 @@ static void light_help(void)
         "  (factory defaults when nothing was set yet).\n");
 }
 
+static void cmd_help(const char *cmd)
+{
+    if (!strcmp(cmd, "light")) {
+        light_help();
+    } else if (!strcmp(cmd, "list")) {
+        puts("gmk67ctl list\n\n  List the GMK67 devices detected on the system.");
+    } else if (!strcmp(cmd, "keys")) {
+        puts("gmk67ctl keys\n\n  List all key names and their per-key light indices.");
+    } else if (!strcmp(cmd, "effects")) {
+        puts("gmk67ctl effects\n\n  List the lighting effect names and ids.");
+    } else if (!strcmp(cmd, "colors")) {
+        puts("gmk67ctl colors\n\n  List the preset colour names usable with -c / -k / --all.");
+    } else if (!strcmp(cmd, "info")) {
+        puts("gmk67ctl info\n\n  Request a state read from the device (best effort).");
+    } else if (!strcmp(cmd, "status")) {
+        puts("gmk67ctl status\n\n  Show the device and the options last set by gmk67ctl.\n  (The keyboard cannot report its own lighting state.)");
+    } else if (!strcmp(cmd, "perkey")) {
+        puts(
+            "gmk67ctl perkey -k <key>[|<key>...]=R,G,B|#RRGGBB|name ... "
+            "[--all R,G,B|#RRGGBB|name] [--brightness <0-16>]\n"
+            "\n"
+            "  -k <key>[|<key>...]=<colour>  set one or more keys (list "
+            "separated by '|') to a colour;\n"
+            "                                <colour>: preset name (see "
+            "`colors`), #RRGGBB, or R,G,B\n"
+            "  --all <colour>            set every key to a colour\n"
+            "  --brightness <0-16>       per-key brightness\n"
+            "  -h, --help                show this help\n"
+            "\n"
+            "  Sets per-key colours and switches to per-key mode.\n");
+    } else if (!strcmp(cmd, "remap")) {
+        puts(
+            "gmk67ctl remap -l <top|fn> -k <key>=<target> ...\n"
+            "\n"
+            "  -l <top|fn>     which layer to write (default top)\n"
+            "  -k <key>=<target>  remap a key; target is a key name, a "
+            "media name, macro:<slot>, or empty (none)\n"
+            "  -h, --help      show this help\n"
+            "\n"
+            "  NOTE: replaces the whole layer table; unlisted keys return "
+            "to their default function.\n");
+    } else if (!strcmp(cmd, "macro")) {
+        puts(
+            "gmk67ctl macro -k <key> -t '<text>' [-d <ms>] ...   "
+            "(repeat -k/-t pairs)\n"
+            "\n"
+            "  -k <key>      key the macro is bound to\n"
+            "  -t '<text>'   the macro text; letters/digits/symbols plus "
+            "{ENTER} {TAB} {ESC} etc.\n"
+            "  -d <ms>       delay in ms after the preceding macro\n"
+            "  -h, --help    show this help\n"
+            "\n"
+            "  Slots are assigned 0..n-1 in order; replaces all macros.\n"
+            "  Bind a key afterwards with: gmk67ctl remap -l top "
+            "-k <key>=macro:<slot>\n");
+    } else if (!strcmp(cmd, "reset")) {
+        puts("gmk67ctl reset\n\n  Restore the default keymap and clear all macros.\n  Also clears gmk67ctl's remembered light/perkey state.");
+    }
+}
+
 static int parse_color(const char *s, int rgb[3])
 {
     const struct color_def *c = color_by_name(s);
@@ -1031,7 +1091,8 @@ static void usage(void)
         "options:\n"
         "  -d /dev/hidrawN   open this device instead of auto-detect\n"
         "  -q, --quiet       suppress informational output (anywhere; errors shown)\n"
-        "  -h, --help        show this help\n"
+        "  -h, --help        show this help; after a command, that\n"
+        "                    command's help\n"
         "\n"
         "commands:\n"
         "  list                          list detected devices\n"
@@ -1050,15 +1111,15 @@ static void usage(void)
         "          any option omitted keeps the last value set by gmk67ctl\n"
         "          (factory defaults when none)\n"
         "\n"
-        "  perkey -k <key>[|<key>...]=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name] [--brightness <0-16>]\n"
+        "  perkey -k <key>[|<key>...]=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [-h]\n"
         "          set per-key colours and switch to per-key mode\n"
         "\n"
-        "  remap -l <top|fn> -k <key>=<target> ...\n"
+        "  remap -l <top|fn> -k <key>=<target> ... [-h]\n"
         "          target: key name, media name, macro:<slot>, or none\n"
         "          NOTE: replaces the whole layer table; unlisted keys\n"
         "          return to their default function\n"
         "\n"
-        "  macro -k <key> -t '<text>' [-d <ms>] ...   (repeat -k/-t pairs)\n"
+        "  macro -k <key> -t '<text>' [-d <ms>] ... [-h]   (repeat -k/-t pairs)\n"
         "          text macros: letters/digits/symbols + {ENTER} {TAB} etc.\n"
         "          slots are assigned 0..n-1 in order; replaces all macros\n"
         "\n"
@@ -1122,6 +1183,14 @@ int main(int argc, char **argv)
         return 1;
     }
 
+    // -h/--help on a command shows that command's help; scanned before
+    // open_keyboard so help never needs the device.
+    for (int j = i; j < argc; j++)
+        if (!strcmp(argv[j], "-h") || !strcmp(argv[j], "--help")) {
+            cmd_help(cmd);
+            return 0;
+        }
+
     if (!strcmp(cmd, "list")) {
         cmd_list();
         return 0;
@@ -1152,11 +1221,6 @@ int main(int argc, char **argv)
         return cmd_info();
 
     if (!strcmp(cmd, "light")) {
-        for (int j = i; j < argc; j++)
-            if (!strcmp(argv[j], "-h") || !strcmp(argv[j], "--help")) {
-                light_help();
-                return 0;
-            }
         int effect = -1, rgb[3] = { 255, 255, 255 }, random = 0;
         int brightness = 16, speed = 11, direction = 0;
         int have_color = 0, set_r = 0, set_b = 0, set_s = 0, set_d = 0;
