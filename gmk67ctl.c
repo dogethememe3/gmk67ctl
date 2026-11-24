@@ -59,6 +59,22 @@ static void cb_hidraw(const char *name, int iface)
     }
 }
 
+/* The HID bus id (.0004/.0005) is not the USB interface number; read the
+ * real one from the parent USB interface directory in sysfs. */
+static int usb_iface_of(const char *hidraw_name)
+{
+    char path[320];
+    snprintf(path, sizeof path,
+             "/sys/class/hidraw/%s/device/../bInterfaceNumber", hidraw_name);
+    int f = open(path, O_RDONLY);
+    if (f < 0)
+        return -1;
+    char b[8] = { 0 };
+    int n = read(f, b, sizeof b - 1);
+    close(f);
+    return n > 0 ? atoi(b) : -1;
+}
+
 static void for_each_hidraw(void (*cb)(const char *name, int iface))
 {
     DIR *d = opendir("/sys/class/hidraw");
@@ -78,8 +94,10 @@ static void for_each_hidraw(void (*cb)(const char *name, int iface))
         p = p ? p + 1 : target;
         int bus, ven, prod, iface;
         if (sscanf(p, "%x:%x:%x.%d", &bus, &ven, &prod, &iface) == 4 &&
-            ven == VID && prod == PID)
-            cb(e->d_name, iface);
+            ven == VID && prod == PID) {
+            int uif = usb_iface_of(e->d_name);
+            cb(e->d_name, uif >= 0 ? uif : iface);
+        }
     }
     closedir(d);
 }
@@ -105,6 +123,9 @@ static int open_keyboard(const char *forced)
         }
     if (g_ndevs > 0) {
         fd = open(g_devs[0].path, O_RDWR);
+        if (fd >= 0)
+            fprintf(stderr, "opened %s (no interface 0 found)\n",
+                    g_devs[0].path);
         return fd;
     }
     fprintf(stderr, "no GMK67 (05ac:024f) found\n");
