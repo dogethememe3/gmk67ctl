@@ -54,7 +54,7 @@ or an explicit
 .B R,G,B
 (default 255,255,255); given without
 .B \-e
-the effect defaults to
+the last effect set is kept (see NOTES), falling back to
 .BR static .
 .B \-r
 uses random/rainbow colour,
@@ -127,6 +127,18 @@ group.
 .IP \(bu 2
 Writing a keymap layer or the macro area replaces the whole table/area.
 .IP \(bu 2
+The keyboard cannot report its active lighting effect, so the last effect
+set with
+.B light \-e
+is remembered in
+.I ~/.config/gmk67ctl/effect
+and reused by
+.B light \-c
+given without
+.B \-e .
+.B reset
+clears it.
+.IP \(bu 2
 The two status LEDs next to Fn and the rotary knob are not addressable.
 .IP \(bu 2
 The USB polling rate (1000 Hz) cannot be changed.
@@ -137,6 +149,9 @@ HID raw device nodes for the keyboard.
 .TP
 .I /etc/udev/rules.d/99-gmk67.rules
 Example udev rule for group access.
+.TP
+.I ~/.config/gmk67ctl/effect
+Remembers the last lighting effect set (see NOTES).
 .SH SEE ALSO
 .BR hidraw (7),
 .BR udev (7)

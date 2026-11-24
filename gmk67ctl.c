@@ -17,6 +17,8 @@
 #include <dirent.h>
 #include <ctype.h>
 #include <sys/ioctl.h>
+#include <sys/stat.h>
+#include <sys/types.h>
 #include <linux/hidraw.h>
 
 #define VID 0x05ac
@@ -34,6 +36,63 @@ static void say(const char *fmt, ...)
     va_start(ap, fmt);
     vfprintf(stdout, fmt, ap);
     va_end(ap);
+}
+
+/* ---------------- effect state (host-side) ----------------
+ *
+ * The keyboard exposes no read for the active lighting effect: the only
+ * read command (04 f5) returns the per-key colour area, not the effect id.
+ * So the last effect set via `light -e` is remembered here, letting
+ * `light -c <colour>` (without -e) keep the previously set effect. */
+
+static void effect_state_path(char *buf, size_t n)
+{
+    const char *xdg = getenv("XDG_CONFIG_HOME");
+    const char *home = getenv("HOME");
+    if (xdg && *xdg)
+        snprintf(buf, n, "%s/gmk67ctl/effect", xdg);
+    else
+        snprintf(buf, n, "%s/.config/gmk67ctl/effect",
+                 home && *home ? home : "/root");
+}
+
+static int save_effect(int effect)
+{
+    char path[256], dir[256], val[8];
+    effect_state_path(path, sizeof path);
+    const char *sl = strrchr(path, '/');
+    snprintf(dir, sizeof dir, "%.*s", (int)(sl - path), path);
+    mkdir(dir, 0755); /* EEXIST is fine */
+    int n = snprintf(val, sizeof val, "%d\n", effect);
+    int f = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (f < 0)
+        return -1;
+    int w = write(f, val, n);
+    close(f);
+    return w == n ? 0 : -1;
+}
+
+static void clear_effect(void)
+{
+    char path[256];
+    effect_state_path(path, sizeof path);
+    unlink(path); /* -1 when absent, which is fine */
+}
+
+static int load_effect(void)
+{
+    char path[256];
+    effect_state_path(path, sizeof path);
+    int f = open(path, O_RDONLY);
+    if (f < 0)
+        return -1;
+    char buf[16] = { 0 };
+    int n = read(f, buf, sizeof buf - 1);
+    close(f);
+    if (n <= 0)
+        return -1;
+    int v = atoi(buf);
+    return (v >= 1 && v <= 19) ? v : -1; /* normal effects only */
 }
 
 /* ---------------- device discovery ---------------- */
@@ -759,7 +818,8 @@ static void usage(void)
         "\n"
         "  light [-e <effect>] [-c R,G,B|name] [-r] [-b <1-16>] [-s <1-16>] [-d <0-3>]\n"
         "          set lighting effect; -c takes a name (see `colors`) or R,G,B;\n"
-        "          -c alone = static colour; -r = random\n"
+        "          -c without -e keeps the last effect set (see NOTES);\n"
+        "          -r = random\n"
         "\n"
         "  perkey -k <key>=R,G,B ... [--all R,G,B] [--brightness <1-16>]\n"
         "          set per-key colours and switch to per-key mode\n"
@@ -773,7 +833,12 @@ static void usage(void)
         "          text macros: letters/digits/symbols + {ENTER} {TAB} etc.\n"
         "          slots are assigned 0..n-1 in order; replaces all macros\n"
         "\n"
-        "  reset                         restore default keymap and clear macros\n");
+        "  reset                         restore default keymap and clear macros\n"
+        "\n"
+        "notes:\n"
+        "  The keyboard cannot report its active effect, so the last effect\n"
+        "  set with `light -e` is remembered in ~/.config/gmk67ctl/effect and\n"
+        "  reused by `light -c` given without -e. `reset` clears it.\n");
     exit(1);
 }
 
@@ -832,7 +897,7 @@ int main(int argc, char **argv)
     if (!strcmp(cmd, "light")) {
         int effect = -1, rgb[3] = { 255, 255, 255 }, random = 0;
         int brightness = 16, speed = 11, direction = 0;
-        int have_color = 0;
+        int have_color = 0, from_state = 0;
         while (i < argc) {
             if (!strcmp(argv[i], "-e")) {
                 const char *v = argv[++i];
@@ -870,7 +935,13 @@ int main(int argc, char **argv)
                 fprintf(stderr, "light needs -e <effect> or -c R,G,B\n");
                 return 1;
             }
-            effect = 1; /* -c alone = static/solid colour */
+            /* -c without -e: keep the last effect we set (the keyboard
+             * cannot report its active effect). */
+            effect = load_effect();
+            if (effect >= 0)
+                from_state = 1;
+            else
+                effect = 1; /* no remembered effect: static/solid */
         }
         if (brightness < 1) brightness = 1;
         if (brightness > 16) brightness = 16;
@@ -878,8 +949,13 @@ int main(int argc, char **argv)
         if (speed > 16) speed = 16;
         if (cmd_light(effect, rgb, random, brightness, speed, direction))
             return 1;
-        say("light: effect=%d rgb=%d,%d,%d random=%d brightness=%d speed=%d\n",
-            effect, rgb[0], rgb[1], rgb[2], random, brightness, speed);
+        if (effect >= 1)
+            save_effect(effect);
+        else
+            clear_effect(); /* -e off: don't remember "off" */
+        say("light: effect=%d rgb=%d,%d,%d random=%d brightness=%d speed=%d%s\n",
+            effect, rgb[0], rgb[1], rgb[2], random, brightness, speed,
+            from_state ? " (kept previous effect)" : "");
         return 0;
     }
 
@@ -1015,8 +1091,12 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    if (!strcmp(cmd, "reset"))
-        return cmd_reset();
+    if (!strcmp(cmd, "reset")) {
+        int rc = cmd_reset();
+        if (!rc)
+            clear_effect(); /* keyboard back to factory defaults */
+        return rc;
+    }
 
     usage();
     return 1;

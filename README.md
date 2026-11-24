@@ -33,7 +33,10 @@ gmk67ctl reset                         restore default keymap, clear macros
 - `light`: effects are `static`, `breath`, `spectrum`, `ripples`, ...
   (`-e off` turns the backlight off); `-c` takes a preset name (`red`,
   `blue`, `white`, ... — see `gmk67ctl colors`) or an explicit `R,G,B`;
-  `-c` alone sets a static colour; `-r` = random/rainbow colour.
+  `-r` = random/rainbow colour. The keyboard cannot report its active
+  effect, so the last effect set with `-e` is remembered in
+  `~/.config/gmk67ctl/effect` and reused when `-c` is given without `-e`
+  (falls back to `static` if nothing was set; cleared by `reset`).
 - `perkey`: saves per-key colours and switches the keyboard into per-key
   mode (effect `0x80`).
 - `remap`: `<target>` is a key name, a media name (`volup`, `mute`,
