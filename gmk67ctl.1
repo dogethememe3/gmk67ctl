@@ -50,16 +50,6 @@ and
 .B info
 Request a state read (best effort; no reliable decode is known).
 .TP
-.B status
-Show the device and the options last set by gmk67ctl (the keyboard cannot
-report them; they are remembered in
-.I ~/.config/gmk67ctl/
-— see
-.BR FILES ).
-Running
-.B gmk67ctl
-without a command shows the same output.
-.TP
 .BI light " [ \-e " effect " ] [ \-c " R,G,B|#RRGGBB|name " ] [ \-r ] [ \-b " 0\-16 " ] [ \-s " 0\-16 " ] [ \-d " 0\-3 " ] [ \-h ]
 Set the lighting.
 .B \-c
@@ -237,9 +227,7 @@ one line of plain integers
 .B "id r g b random brightness speed direction" .
 Used to fill in options omitted from later
 .B light
-calls and shown by
-.BR status ;
-cleared by
+calls; cleared by
 .BR "light \-e off" .
 .TP
 .I ~/.config/gmk67ctl/perkey
@@ -252,8 +240,9 @@ line followed by one
 line per custom key
 (idx is the internal key index listed by
 .BR keys ).
-Shown by
-.BR status .
+Shown when running
+.B gmk67ctl
+without a command.
 Both files (and their directory) are created automatically when a
 .B light
 or

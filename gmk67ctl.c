@@ -43,7 +43,7 @@ static void say(const char *fmt, ...)
  * The keyboard exposes no read for anything it applies: the only read
  * command (04 f5) returns an undecodable 36-entry region, not the
  * per-key colour area. So gmk67ctl remembers what it last set, and
- * `status` shows that, clearly labelled as last-set state.
+ * running it without a command shows that, clearly labelled as last-set state.
  *
  * effect: one line "id r g b random brightness speed direction"
  * perkey: "brightness N" then one "idx r g b" line per custom key */
@@ -581,8 +581,6 @@ static void cmd_help(const char *cmd)
         puts("gmk67ctl colors\n\n  List the preset colour names usable with -c / -k / --all.");
     } else if (!strcmp(cmd, "info")) {
         puts("gmk67ctl info\n\n  Request a state read from the device (best effort).");
-    } else if (!strcmp(cmd, "status")) {
-        puts("gmk67ctl status\n\n  Show the device and the options last set by gmk67ctl.\n  (The keyboard cannot report its own lighting state.)");
     } else if (!strcmp(cmd, "per-key")) {
         puts(
             "gmk67ctl per-key -k <key>[|<key>...]=R,G,B|#RRGGBB|name ... "
@@ -1151,10 +1149,6 @@ static void usage(void)
         "  effects                       list lighting effect names/ids\n"
         "  colors                        list preset colour names\n"
         "  info                          request a state read (best effort)\n"
-        "  status                        show device and the options last\n"
-        "                                set by gmk67ctl (the keyboard\n"
-        "                                cannot report them); also shown\n"
-        "                                when run without a command\n"
         "\n"
         "  light [-e <effect>] [-c R,G,B|#RRGGBB|name] [-r] [-b <0-16>] [-s <0-16>] [-d <0-3>] [-h]\n"
         "          set lighting; -c takes a name (see `colors`), #RRGGBB, or R,G,B;\n"
@@ -1194,7 +1188,7 @@ static void usage(void)
 static int is_command(const char *c)
 {
     return !strcmp(c, "list") || !strcmp(c, "keys") || !strcmp(c, "effects") ||
-           !strcmp(c, "colors") || !strcmp(c, "status") || !strcmp(c, "info") ||
+           !strcmp(c, "colors") || !strcmp(c, "info") ||
            !strcmp(c, "light") || !strcmp(c, "per-key") || !strcmp(c, "remap") ||
            !strcmp(c, "macro") || !strcmp(c, "reset") || !strcmp(c, "restore");
 }
@@ -1264,11 +1258,6 @@ int main(int argc, char **argv)
     }
     if (!strcmp(cmd, "colors")) {
         cmd_colors();
-        return 0;
-    }
-
-    if (!strcmp(cmd, "status")) {
-        cmd_status(dev);
         return 0;
     }
 

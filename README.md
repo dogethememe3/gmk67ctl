@@ -19,13 +19,12 @@ keyboard by USB cable.
 ## Commands
 
 ```
-gmk67ctl                               show status (same as `status`)
+gmk67ctl                               show device and last-set options
 gmk67ctl list                          list detected devices
 gmk67ctl keys                          list key names and light indices
 gmk67ctl effects                       list lighting effect names/ids
 gmk67ctl colors                       list preset colour names
 gmk67ctl info                          request a state read (best effort)
-gmk67ctl status                        show device and last-set options
 
 gmk67ctl light [-e <effect>] [-c R,G,B|#RRGGBB|name] [-r] [-b <0-16>] [-s <0-16>] [-d <0-3>] [-h]
 gmk67ctl per-key -k <key>[|<key>...]=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [-h]
@@ -58,9 +57,6 @@ gmk67ctl restore [--per-key]            re-apply last saved lighting state;
   whole table — unlisted keys return to their default function.
 - `macro`: text macros (`hello {ENTER} world`); slots are assigned in order.
   Bind one with `remap -k <key>=macro:<slot>`.
-- `status`: shows the device and the options last set by gmk67ctl (the
-  keyboard cannot report its own state); also shown when gmk67ctl is run
-  without a command.
 - `-d /dev/hidrawN`: open a specific device instead of auto-detect.
 - `-h` / `--help`: show usage (before the command name).
 - `-q` / `--quiet`: suppress informational output (summaries, progress,
