@@ -136,14 +136,6 @@ static int load_light_state(int *effect, int rgb[3], int *random,
     return 0;
 }
 
-static int load_effect(void)
-{
-    int e, rgb[3], r, b, s, d;
-    if (load_light_state(&e, rgb, &r, &b, &s, &d))
-        return -1;
-    return e;
-}
-
 static int save_perkey(const int colors[143][3], const int have[143],
                        int brightness)
 {
@@ -1001,10 +993,9 @@ static void usage(void)
         "                                cannot report them)\n"
         "\n"
         "  light [-e <effect>] [-c R,G,B|name] [-r] [-b <1-16>] [-s <1-16>] [-d <0-3>]\n"
-        "          set lighting effect; -c takes a name (see `colors`) or R,G,B;\n"
-        "          -c without -e keeps the last effect set (see NOTES);\n"
-        "          -r = random; -b brightness (default 16), -s speed (default 11),\n"
-        "          -d direction 0-3 (default 0)\n"
+        "          set lighting; -c takes a name (see `colors`) or R,G,B;\n"
+        "          any option omitted keeps the last value set by gmk67ctl\n"
+        "          (factory defaults when nothing was set yet)\n"
         "\n"
         "  perkey -k <key>=R,G,B ... [--all R,G,B] [--brightness <1-16>]\n"
         "          set per-key colours and switch to per-key mode\n"
@@ -1087,7 +1078,7 @@ int main(int argc, char **argv)
     if (!strcmp(cmd, "light")) {
         int effect = -1, rgb[3] = { 255, 255, 255 }, random = 0;
         int brightness = 16, speed = 11, direction = 0;
-        int have_color = 0, from_state = 0;
+        int have_color = 0, set_r = 0, set_b = 0, set_s = 0, set_d = 0;
         while (i < argc) {
             if (!strcmp(argv[i], "-e")) {
                 const char *v = argv[++i];
@@ -1106,33 +1097,49 @@ int main(int argc, char **argv)
                 if (parse_color(argv[++i], rgb))
                     return 1;
                 have_color = 1;
-            } else if (!strcmp(argv[i], "-r"))
+            } else if (!strcmp(argv[i], "-r")) {
                 random = 1;
-            else if (!strcmp(argv[i], "-b"))
+                set_r = 1;
+            } else if (!strcmp(argv[i], "-b")) {
                 brightness = atoi(argv[++i]);
-            else if (!strcmp(argv[i], "-s"))
+                set_b = 1;
+            } else if (!strcmp(argv[i], "-s")) {
                 speed = atoi(argv[++i]);
-            else if (!strcmp(argv[i], "-d"))
+                set_s = 1;
+            } else if (!strcmp(argv[i], "-d")) {
                 direction = atoi(argv[++i]);
-            else {
+                set_d = 1;
+            } else {
                 fprintf(stderr, "bad light option %s\n", argv[i]);
                 return 1;
             }
             i++;
         }
-        if (effect < 0) {
-            if (!have_color) {
-                fprintf(stderr, "light needs -e <effect> or -c R,G,B\n");
-                return 1;
-            }
-            /* -c without -e: keep the last effect we set (the keyboard
-             * cannot report its active effect). */
-            effect = load_effect();
-            if (effect >= 0)
+        /* Omitted options fall back to the last state gmk67ctl set
+         * (the keyboard cannot report its own state). */
+        int from_state = 0;
+        if (effect < 0 || !have_color || !set_r || !set_b || !set_s ||
+            !set_d) {
+            int se, srgb[3], sr, sb, ss, sd;
+            if (load_light_state(&se, srgb, &sr, &sb, &ss, &sd) == 0) {
                 from_state = 1;
-            else
-                effect = 1; /* no remembered effect: static/solid */
+                if (effect < 0)
+                    effect = se;
+                if (!have_color)
+                    for (int k = 0; k < 3; k++)
+                        rgb[k] = srgb[k];
+                if (!set_r)
+                    random = sr;
+                if (!set_b)
+                    brightness = sb;
+                if (!set_s)
+                    speed = ss;
+                if (!set_d)
+                    direction = sd;
+            }
         }
+        if (effect < 0)
+            effect = 1; /* no remembered effect: static/solid */
         if (brightness < 1) brightness = 1;
         if (brightness > 16) brightness = 16;
         if (speed < 1) speed = 1;
@@ -1146,7 +1153,7 @@ int main(int argc, char **argv)
             clear_effect(); /* -e off: don't remember "off" */
         say("light: effect=%d rgb=%d,%d,%d random=%d brightness=%d speed=%d%s\n",
             effect, rgb[0], rgb[1], rgb[2], random, brightness, speed,
-            from_state ? " (kept previous effect)" : "");
+            from_state && effect > 0 ? " (rest from state)" : "");
         return 0;
     }
 

@@ -46,16 +46,12 @@ List the preset colour names accepted by
 Request a state read (best effort; no reliable decode is known).
 .TP
 .BI light " [ \-e " effect " ] [ \-c " R,G,B|name " ] [ \-r ] [ \-b " 1\-16 " ] [ \-s " 1\-16 " ] [ \-d " 0\-3 ]
-Set the lighting effect.
+Set the lighting.
 .B \-c
 sets the colour: a preset name
 .BR ( red , " orange, " yellow, " green, " cyan, " blue, " indigo, " purple, " magenta, " pink, " white, black )
 or an explicit
-.B R,G,B
-(default 255,255,255); given without
-.B \-e
-the last effect set is kept (see NOTES), falling back to
-.BR static .
+.B R,G,B .
 .B \-r
 uses random/rainbow colour,
 .B \-b
@@ -63,7 +59,10 @@ sets brightness (1\-16),
 .B \-s
 sets speed (1\-16),
 .B \-d
-sets direction (0\-3). Use
+sets direction (0\-3).
+Any omitted option keeps the last value set by gmk67ctl (see NOTES);
+factory defaults (static, 255,255,255) apply when nothing was set yet.
+Use
 .B \-e off
 to turn the backlight off.
 .TP
@@ -127,15 +126,16 @@ group.
 .IP \(bu 2
 Writing a keymap layer or the macro area replaces the whole table/area.
 .IP \(bu 2
-The keyboard cannot report its active lighting effect, so the last effect
-set with
-.B light \-e
-is remembered in
-.I ~/.config/gmk67ctl/effect
-and reused by
-.B light \-c
-given without
-.B \-e .
+The keyboard cannot report its lighting state, so gmk67ctl remembers the
+last values set with
+.B light
+in
+.I ~/.config/gmk67ctl/effect ;
+options omitted from a
+.B light
+call reuse those values (see the
+.B light
+description).
 .B reset
 clears it.
 .IP \(bu 2
@@ -151,7 +151,9 @@ HID raw device nodes for the keyboard.
 Example udev rule for group access.
 .TP
 .I ~/.config/gmk67ctl/effect
-Remembers the last lighting effect set (see NOTES).
+Remembers the last lighting state set with
+.BR light (see
+.BR NOTES ).
 .SH SEE ALSO
 .BR hidraw (7),
 .BR udev (7)
