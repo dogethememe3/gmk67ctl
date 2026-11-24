@@ -630,7 +630,7 @@ static void cmd_help(const char *cmd)
             "  Bind a key afterwards with: gmk67ctl remap -l top "
             "-k <key>=macro:<slot>\n");
     } else if (!strcmp(cmd, "reset")) {
-        puts("gmk67ctl reset [--per-key]\n\n  Restore the default keymap, clear all macros, and reset the\n  lighting to factory defaults (static white). Saved state in\n  ~/.config/gmk67ctl/ is kept; use `restore` to re-apply it.\n\n  --per-key           only clear the per-key colours: the per-key area on the keyboard (and exit per-key mode) plus the saved per-key state; keymaps, macros and the effect state are untouched\n  -h, --help          show this help");
+        puts("gmk67ctl reset [--per-key]\n\n  Restore the default keymap, clear all macros, and reset the\n  lighting to factory defaults (static white). Saved state in\n  ~/.config/gmk67ctl/ is kept; use `restore` to re-apply it.\n\n  --per-key           only clear the per-key colours: the per-key area on the keyboard (and exit per-key mode) plus the saved per-key state; the main lighting is re-applied from the last `light` state (factory defaults if none), and keymaps, macros and the effect state are untouched\n  -h, --help          show this help");
     } else if (!strcmp(cmd, "full-reset")) {
         puts("gmk67ctl full-reset\n\n  Same as `reset`, but also removes all saved state in\n  ~/.config/gmk67ctl/ (effect and per-key state files and their\n  directory), so the status output goes back to \"none set\".\n\n  -h, --help          show this help");
     } else if (!strcmp(cmd, "restore")) {
@@ -1526,7 +1526,17 @@ int main(int argc, char **argv)
         if (perkey) {
             if (!g_quiet)
                 fprintf(stderr, "clearing per-key colours...\n");
-            if (reset_perkey())
+            uint8_t zero[576] = { 0 };
+            if (write_perkey_area(zero))
+                return 1;
+            /* Exit per-key mode by re-applying the last normal lighting, so
+             * the main effect/colour is preserved (factory defaults if none
+             * was saved) rather than being reset to factory defaults. */
+            int e = 1, rgb[3] = { 255, 255, 255 }, random = 0, brightness = 16,
+                speed = 11, direction = 0;
+            (void)load_light_state(&e, rgb, &random, &brightness, &speed,
+                                   &direction);
+            if (cmd_light(e, rgb, random, brightness, speed, direction))
                 return 1;
             state_unlink("perkey");
             say("reset: saved per-key state cleared\n");

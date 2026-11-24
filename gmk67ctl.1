@@ -128,10 +128,12 @@ speed 11). Sending a normal effect also switches the keyboard out of
 per-key custom mode.
 .B \-\-per-key
 only clears the per-key colours: the per-key colour area on the
-keyboard (exiting per-key custom mode via factory-default lighting)
-and the saved per-key state file
+keyboard (exiting per-key custom mode by re-applying the last normal
+lighting) and the saved per-key state file
 .I ~/.config/gmk67ctl/perkey .
-Keymaps, macros and the effect state are untouched.
+The main lighting is preserved (re-applied from the last
+.B light
+state, factory defaults if none); keymaps, macros and the effect state are untouched.
 The saved state in
 .I ~/.config/gmk67ctl/
 is kept, so
