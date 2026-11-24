@@ -28,54 +28,58 @@ function __gmk67ctl_names
     end
 end
 
-complete -c gmk67ctl -n "__fish_use_subcommand" \
-    -a list   -d "List detected devices" \
-    -a keys   -d "List key names and light indices" \
-    -a effects -d "List lighting effect names/ids" \
-    -a colors -d "List preset colour names" \
-    -a info   -d "Request a state read" \
-    -a light  -d "Set lighting effect" \
-    -a perkey -d "Set per-key colours" \
-    -a remap  -d "Remap keys" \
-    -a macro  -d "Write text macros" \
-    -a reset  -d "Restore defaults, clear macros"
+# -f (no-files) on every line below keeps fish from falling back to generic
+# file completion, so <TAB> only ever offers gmk67ctl options.
+# one complete call per candidate: fish keeps only the LAST -a of a call
+complete -c gmk67ctl -n "__fish_use_subcommand" -f -a list   -d "List detected devices"
+complete -c gmk67ctl -n "__fish_use_subcommand" -f -a keys   -d "List key names and light indices"
+complete -c gmk67ctl -n "__fish_use_subcommand" -f -a effects -d "List lighting effect names/ids"
+complete -c gmk67ctl -n "__fish_use_subcommand" -f -a colors -d "List preset colour names"
+complete -c gmk67ctl -n "__fish_use_subcommand" -f -a info   -d "Request a state read"
+complete -c gmk67ctl -n "__fish_use_subcommand" -f -a light  -d "Set lighting effect"
+complete -c gmk67ctl -n "__fish_use_subcommand" -f -a perkey -d "Set per-key colours"
+complete -c gmk67ctl -n "__fish_use_subcommand" -f -a remap  -d "Remap keys"
+complete -c gmk67ctl -n "__fish_use_subcommand" -f -a macro  -d "Write text macros"
+complete -c gmk67ctl -n "__fish_use_subcommand" -f -a reset  -d "Restore defaults, clear macros"
 
 # global flags
 complete -c gmk67ctl -s d -l device -d "Open this device" -r -a "(__fish_complete_path /dev/hidraw*)"
-complete -c gmk67ctl -s q -l quiet  -d "Suppress informational output"
+complete -c gmk67ctl -f -s q -l quiet  -d "Suppress informational output"
 
 # light
-complete -c gmk67ctl -n "__fish_seen_subcommand_from light" \
+# -r (require-parameter) on every value-taking option: fish only completes the
+# spaced form "-e <TAB>" when the option requires a parameter.
+complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
     -s e -d "Effect" -a "(__gmk67ctl_names effects)"
-complete -c gmk67ctl -n "__fish_seen_subcommand_from light" \
+complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
     -s c -d "Colour (name or R,G,B)" -a "(__gmk67ctl_names colors)"
-complete -c gmk67ctl -n "__fish_seen_subcommand_from light" \
+complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f \
     -s r -d "Random/rainbow colour"
-complete -c gmk67ctl -n "__fish_seen_subcommand_from light" \
+complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
     -s b -d "Brightness 1-16" -a "(seq 1 16)"
-complete -c gmk67ctl -n "__fish_seen_subcommand_from light" \
+complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
     -s s -d "Speed 1-16" -a "(seq 1 16)"
-complete -c gmk67ctl -n "__fish_seen_subcommand_from light" \
+complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
     -s d -d "Direction 0-3" -a "(seq 0 3)"
 
 # perkey
-complete -c gmk67ctl -n "__fish_seen_subcommand_from perkey" \
+complete -c gmk67ctl -n "__fish_seen_subcommand_from perkey" -f -r \
     -s k -d "key=R,G,B" -a "(__gmk67ctl_names keys)"
-complete -c gmk67ctl -n "__fish_seen_subcommand_from perkey" \
+complete -c gmk67ctl -n "__fish_seen_subcommand_from perkey" -f -r \
     -l all -d "Set every key to one colour" -a "(__gmk67ctl_names colors)"
-complete -c gmk67ctl -n "__fish_seen_subcommand_from perkey" \
+complete -c gmk67ctl -n "__fish_seen_subcommand_from perkey" -f -r \
     -l brightness -d "Brightness 1-16" -a "(seq 1 16)"
 
 # remap
-complete -c gmk67ctl -n "__fish_seen_subcommand_from remap" \
-    -s l -d "Layer" -a "top fn"
-complete -c gmk67ctl -n "__fish_seen_subcommand_from remap" \
+complete -c gmk67ctl -n "__fish_seen_subcommand_from remap" -f -r -s l -d "Layer" -a top
+complete -c gmk67ctl -n "__fish_seen_subcommand_from remap" -f -r -s l -d "Layer" -a fn
+complete -c gmk67ctl -n "__fish_seen_subcommand_from remap" -f -r \
     -s k -d "key=target" -a "(__gmk67ctl_names keys)"
 
 # macro
-complete -c gmk67ctl -n "__fish_seen_subcommand_from macro" \
+complete -c gmk67ctl -n "__fish_seen_subcommand_from macro" -f -r \
     -s k -d "Key" -a "(__gmk67ctl_names keys)"
-complete -c gmk67ctl -n "__fish_seen_subcommand_from macro" \
+complete -c gmk67ctl -n "__fish_seen_subcommand_from macro" -f -r \
     -s t -d "Macro text"
-complete -c gmk67ctl -n "__fish_seen_subcommand_from macro" \
+complete -c gmk67ctl -n "__fish_seen_subcommand_from macro" -f -r \
     -s d -d "Delay in ms"
