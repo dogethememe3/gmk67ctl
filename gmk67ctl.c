@@ -1090,7 +1090,7 @@ static void cmd_status(const char *dev)
         say("  colour: #%02x%02x%02x", rgb[0], rgb[1], rgb[2]);
         if (cn)
             say(" (%s)", cn);
-        say("%s  brightness: %d  speed: %d  direction: %d\n",
+        say("%s  brightness: %d/16  speed: %d/16  direction: %d/3\n",
             random ? "  random" : "", brightness, speed, direction);
     } else {
         say("effect: none set (factory default is 'static')\n");
@@ -1099,7 +1099,7 @@ static void cmd_status(const char *dev)
     int pcolors[143][3] = { 0 }, phave[143] = { 0 }, pb = 15;
     int nset = load_perkey(pcolors, phave, &pb);
     if (nset > 0) {
-        say("perkey: %d key(s) custom, brightness %d\n", nset, pb);
+        say("perkey: %d key(s) custom, brightness %d/16\n", nset, pb);
         if (nset <= 16) {
             int col = 0;
             for (int i = 0; i < 143; i++)
