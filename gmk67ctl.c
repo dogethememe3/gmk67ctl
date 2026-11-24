@@ -574,9 +574,6 @@ static void light_help(void)
         "  -d <0-3>      direction\n"
         "  -h, --help    show this help\n"
         "\n"
-        "  The value options also accept the attached form:\n"
-        "  -ebreath == -e breath, -b7 == -b 7, etc.\n"
-        "\n"
         "  Any option omitted keeps the last value set by gmk67ctl\n"
         "  (factory defaults when nothing was set yet).\n");
 }
@@ -1292,61 +1289,37 @@ int main(int argc, char **argv)
         int brightness = 16, speed = 11, direction = 0;
         int have_color = 0, set_r = 0, set_b = 0, set_s = 0, set_d = 0;
         while (i < argc) {
-            char *a = argv[i];
-            /* -e/-c/-b/-s/-d also accept an attached value
-             * (-ebreath == -e breath). */
-            const char *val = NULL;
-            if (a[0] == '-' && a[1] && a[2]) {
-                switch (a[1]) {
-                case 'e':
-                case 'c':
-                case 'b':
-                case 's':
-                case 'd':
-                    val = a + 2;
-                    break;
-                }
-            }
-            if (!strcmp(a, "-e") || (val && a[1] == 'e')) {
-                if (!val)
-                    val = argv[++i];
-                if (isdigit((unsigned char)val[0]))
-                    effect = atoi(val);
+            if (!strcmp(argv[i], "-e")) {
+                const char *v = argv[++i];
+                if (isdigit((unsigned char)v[0]))
+                    effect = atoi(v);
                 else {
                     const struct effect_def *e =
-                        effect_by_name(val);
+                        effect_by_name(v);
                     if (!e) {
-                        fprintf(stderr, "unknown effect '%s'\n", val);
+                        fprintf(stderr, "unknown effect '%s'\n", v);
                         return 1;
                     }
                     effect = e->id;
                 }
-            } else if (!strcmp(a, "-c") || (val && a[1] == 'c')) {
-                if (!val)
-                    val = argv[++i];
-                if (parse_color(val, rgb))
+            } else if (!strcmp(argv[i], "-c")) {
+                if (parse_color(argv[++i], rgb))
                     return 1;
                 have_color = 1;
-            } else if (!strcmp(a, "-r")) {
+            } else if (!strcmp(argv[i], "-r")) {
                 random = 1;
                 set_r = 1;
-            } else if (!strcmp(a, "-b") || (val && a[1] == 'b')) {
-                if (!val)
-                    val = argv[++i];
-                brightness = atoi(val);
+            } else if (!strcmp(argv[i], "-b")) {
+                brightness = atoi(argv[++i]);
                 set_b = 1;
-            } else if (!strcmp(a, "-s") || (val && a[1] == 's')) {
-                if (!val)
-                    val = argv[++i];
-                speed = atoi(val);
+            } else if (!strcmp(argv[i], "-s")) {
+                speed = atoi(argv[++i]);
                 set_s = 1;
-            } else if (!strcmp(a, "-d") || (val && a[1] == 'd')) {
-                if (!val)
-                    val = argv[++i];
-                direction = atoi(val);
+            } else if (!strcmp(argv[i], "-d")) {
+                direction = atoi(argv[++i]);
                 set_d = 1;
             } else {
-                fprintf(stderr, "bad light option %s\n", a);
+                fprintf(stderr, "bad light option %s\n", argv[i]);
                 return 1;
             }
             i++;
