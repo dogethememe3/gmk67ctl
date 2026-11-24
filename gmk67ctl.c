@@ -992,12 +992,13 @@ static void usage(void)
         "                                set by gmk67ctl (the keyboard\n"
         "                                cannot report them)\n"
         "\n"
-        "  light [-e <effect>] [-c R,G,B|name] [-r] [-b <0-16>] [-s <1-16>] [-d <0-3>]\n"
+        "  light [-e <effect>] [-c R,G,B|name] [-r] [-b <0-16>] [-s <0-16>] [-d <0-3>]\n"
         "          set lighting; -c takes a name (see `colors`) or R,G,B;\n"
-        "          -b 0 turns the light off; any option omitted keeps the\n"
-        "          last value set by gmk67ctl (factory defaults when none)\n"
+        "          -b 0 turns the light off, -s 0 freezes the animation;\n"
+        "          any option omitted keeps the last value set by gmk67ctl\n"
+        "          (factory defaults when none)\n"
         "\n"
-        "  perkey -k <key>=R,G,B ... [--all R,G,B] [--brightness <1-16>]\n"
+        "  perkey -k <key>=R,G,B ... [--all R,G,B] [--brightness <0-16>]\n"
         "          set per-key colours and switch to per-key mode\n"
         "\n"
         "  remap -l <top|fn> -k <key>=<target> ...\n"
@@ -1142,7 +1143,7 @@ int main(int argc, char **argv)
             effect = 1; /* no remembered effect: static/solid */
         if (brightness < 0) brightness = 0;
         if (brightness > 16) brightness = 16;
-        if (speed < 1) speed = 1;
+        if (speed < 0) speed = 0;
         if (speed > 16) speed = 16;
         if (cmd_light(effect, rgb, random, brightness, speed, direction))
             return 1;
@@ -1200,7 +1201,7 @@ int main(int argc, char **argv)
             fprintf(stderr, "perkey needs at least one -k key=R,G,B or --all\n");
             return 1;
         }
-        if (brightness < 1) brightness = 1;
+        if (brightness < 0) brightness = 0;
         if (brightness > 16) brightness = 16;
         if (cmd_perkey(colors, have, brightness))
             return 1;
