@@ -521,6 +521,15 @@ static const struct color_def *color_by_name(const char *name)
     return NULL;
 }
 
+static const char *color_name_by_rgb(int r, int g, int b)
+{
+    for (int i = 0; i < NCOLORS; i++)
+        if (COLORS[i].rgb[0] == r && COLORS[i].rgb[1] == g &&
+            COLORS[i].rgb[2] == b)
+            return COLORS[i].name;
+    return NULL;
+}
+
 static int cmd_light(int effect, int rgb[3], int random, int brightness,
                      int speed, int direction)
 {
@@ -944,6 +953,8 @@ static int cmd_info(void)
 
 static void cmd_status(const char *dev)
 {
+    say("note: the values below are the last ones gmk67ctl applied; the "
+        "keyboard cannot report its own state\n");
     for_each_hidraw(cb_hidraw);
     if (dev) {
         say("device: %s\n", dev);
@@ -968,10 +979,12 @@ static void cmd_status(const char *dev)
     int e, rgb[3], random, brightness, speed, direction;
     if (load_light_state(&e, rgb, &random, &brightness, &speed,
                          &direction) == 0) {
-        say("effect: %s (%d)  [last set with `light`; the keyboard "
-            "cannot report it]\n", effect_name_by_id(e), e);
-        say("  colour: %d,%d,%d%s  brightness: %d  speed: %d  "
-            "direction: %d\n", rgb[0], rgb[1], rgb[2],
+        say("effect: %s (%d)\n", effect_name_by_id(e), e);
+        const char *cn = color_name_by_rgb(rgb[0], rgb[1], rgb[2]);
+        say("  colour: #%02x%02x%02x", rgb[0], rgb[1], rgb[2]);
+        if (cn)
+            say(" (%s)", cn);
+        say("%s  brightness: %d  speed: %d  direction: %d\n",
             random ? "  random" : "", brightness, speed, direction);
     } else {
         say("effect: none set (factory default is 'static')\n");
@@ -980,15 +993,19 @@ static void cmd_status(const char *dev)
     int pcolors[143][3] = { 0 }, phave[143] = { 0 }, pb = 15;
     int nset = load_perkey(pcolors, phave, &pb);
     if (nset > 0) {
-        say("perkey: %d key(s) custom, brightness %d  [last set with "
-            "`perkey`]\n", nset, pb);
+        say("perkey: %d key(s) custom, brightness %d\n", nset, pb);
         if (nset <= 16) {
             int col = 0;
             for (int i = 0; i < 143; i++)
                 if (phave[i]) {
                     const char *n = key_name_by_index(i);
+                    const char *cn = color_name_by_rgb(pcolors[i][0],
+                                                      pcolors[i][1],
+                                                      pcolors[i][2]);
                     say("  %s=#%02x%02x%02x", n ? n : "?",
                         pcolors[i][0], pcolors[i][1], pcolors[i][2]);
+                    if (cn)
+                        say(" (%s)", cn);
                     if (++col % 4 == 0)
                         say("\n");
                 }
@@ -999,8 +1016,6 @@ static void cmd_status(const char *dev)
         say("perkey: none set (all keys default)\n");
     }
 
-    say("remap:  not readable from the keyboard (not tracked)\n");
-    say("macro:  not readable from the keyboard (not tracked)\n");
 }
 
 /* ---------------- main ---------------- */
