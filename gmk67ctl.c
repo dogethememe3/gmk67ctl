@@ -97,7 +97,9 @@ static void for_each_hidraw(void (*cb)(const char *name, int iface))
         if (strncmp(e->d_name, "hidraw", 6))
             continue;
         char link[256], target[256];
-        snprintf(link, sizeof link, "/sys/class/hidraw/%s/device", e->d_name);
+        if (snprintf(link, sizeof link, "/sys/class/hidraw/%s/device",
+                     e->d_name) >= (int)sizeof link)
+            continue;
         int n = readlink(link, target, sizeof target - 1);
         if (n < 0)
             continue;
