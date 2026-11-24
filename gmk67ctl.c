@@ -310,6 +310,40 @@ static void cmd_effects(void)
     printf("%-10s 0x80  (per-key custom mode)\n", "perkey");
 }
 
+/* Preset colours — the vendor app palette (what FN+-> cycles through).
+   -c accepts one of these names or an explicit R,G,B. */
+struct color_def { const char *name; int rgb[3]; };
+static const struct color_def COLORS[] = {
+    { "red",     { 255,   0,   0 } },  /* #ff0000 */
+    { "orange",  { 255, 122,   0 } },  /* #ff7a00 */
+    { "yellow",  { 255, 208,   0 } },  /* #ffd000 */
+    { "green",   {   0, 255,   0 } },  /* #00ff00 */
+    { "cyan",    {   0, 255, 208 } },  /* #00ffd0 */
+    { "blue",    {   0, 162, 255 } },  /* #00a2ff */
+    { "indigo",  {   0,   0, 255 } },  /* #0000ff */
+    { "purple",  { 128,   0, 255 } },  /* #8000ff */
+    { "magenta", { 255,   0, 255 } },  /* #ff00ff */
+    { "pink",    { 255,   0, 128 } },  /* #ff0080 */
+    { "white",   { 255, 255, 255 } },  /* #ffffff */
+    { "black",   {   0,   0,   0 } },  /* #000000 */
+};
+static const int NCOLORS = sizeof COLORS / sizeof COLORS[0];
+
+static void cmd_colors(void)
+{
+    for (int i = 0; i < NCOLORS; i++)
+        printf("%-10s %d,%d,%d\n", COLORS[i].name, COLORS[i].rgb[0],
+               COLORS[i].rgb[1], COLORS[i].rgb[2]);
+}
+
+static const struct color_def *color_by_name(const char *name)
+{
+    for (int i = 0; i < NCOLORS; i++)
+        if (!strcasecmp(COLORS[i].name, name))
+            return &COLORS[i];
+    return NULL;
+}
+
 static int cmd_light(int effect, int rgb[3], int random, int brightness,
                      int speed, int direction)
 {
@@ -337,12 +371,22 @@ static int cmd_light(int effect, int rgb[3], int random, int brightness,
 
 static int parse_color(const char *s, int rgb[3])
 {
+    const struct color_def *c = color_by_name(s);
+    if (c) {
+        rgb[0] = c->rgb[0];
+        rgb[1] = c->rgb[1];
+        rgb[2] = c->rgb[2];
+        return 0;
+    }
     if (sscanf(s, "%d,%d,%d", &rgb[0], &rgb[1], &rgb[2]) != 3)
-        return -1;
+        goto bad;
     for (int i = 0; i < 3; i++)
         if (rgb[i] < 0 || rgb[i] > 255)
-            return -1;
+            goto bad;
     return 0;
+bad:
+    fprintf(stderr, "bad colour '%s' (use R,G,B or a name from `gmk67ctl colors`)\n", s);
+    return -1;
 }
 
 /* perkey: -k key=R,G,B (repeatable), --all R,G,B */
@@ -694,10 +738,12 @@ static void usage(void)
         "  list                          list detected devices\n"
         "  keys                          list key names and light indices\n"
         "  effects                       list lighting effect names/ids\n"
+        "  colors                        list preset colour names\n"
         "  info                          request a state read (best effort)\n"
         "\n"
-        "  light [-e <effect>] [-c R,G,B] [-r] [-b <1-16>] [-s <1-16>] [-d <0-3>]\n"
-        "          set lighting effect; -c alone = static colour; -r = random\n"
+        "  light [-e <effect>] [-c R,G,B|name] [-r] [-b <1-16>] [-s <1-16>] [-d <0-3>]\n"
+        "          set lighting effect; -c takes a name (see `colors`) or R,G,B;\n"
+        "          -c alone = static colour; -r = random\n"
         "\n"
         "  perkey -k <key>=R,G,B ... [--all R,G,B] [--brightness <1-16>]\n"
         "          set per-key colours and switch to per-key mode\n"
@@ -737,6 +783,10 @@ int main(int argc, char **argv)
     }
     if (!strcmp(cmd, "effects")) {
         cmd_effects();
+        return 0;
+    }
+    if (!strcmp(cmd, "colors")) {
+        cmd_colors();
         return 0;
     }
 

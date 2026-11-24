@@ -20,9 +20,10 @@ keyboard by USB cable.
 gmk67ctl list                          list detected devices
 gmk67ctl keys                          list key names and light indices
 gmk67ctl effects                       list lighting effect names/ids
+gmk67ctl colors                       list preset colour names
 gmk67ctl info                          request a state read (best effort)
 
-gmk67ctl light [-e <effect>] [-c R,G,B] [-r] [-b <1-16>] [-s <1-16>] [-d <0-3>]
+gmk67ctl light [-e <effect>] [-c R,G,B|name] [-r] [-b <1-16>] [-s <1-16>] [-d <0-3>]
 gmk67ctl perkey -k <key>=R,G,B ... [--all R,G,B] [--brightness <1-16>]
 gmk67ctl remap -l <top|fn> -k <key>=<target> ...
 gmk67ctl macro -k <key> -t '<text>' [-d <ms>] ...
@@ -30,8 +31,9 @@ gmk67ctl reset                         restore default keymap, clear macros
 ```
 
 - `light`: effects are `static`, `breath`, `spectrum`, `ripples`, ...
-  (`-e off` turns the backlight off); `-c` alone sets a static colour;
-  `-r` = random/rainbow colour.
+  (`-e off` turns the backlight off); `-c` takes a preset name (`red`,
+  `blue`, `white`, ... — see `gmk67ctl colors`) or an explicit `R,G,B`;
+  `-c` alone sets a static colour; `-r` = random/rainbow colour.
 - `perkey`: saves per-key colours and switches the keyboard into per-key
   mode (effect `0x80`).
 - `remap`: `<target>` is a key name, a media name (`volup`, `mute`,
