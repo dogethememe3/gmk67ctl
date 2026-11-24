@@ -1,5 +1,8 @@
 CC      ?= gcc
-CFLAGS  ?= -Wall -Os
+CFLAGS  ?= -Wall -Wextra -O2 \
+           -fstack-protector-strong -fstack-clash-protection -fcf-protection \
+           -D_FORTIFY_SOURCE=2 -fPIE
+LDFLAGS ?= -pie -Wl,-z,relro -Wl,-z,now
 PREFIX  ?= /usr/local
 DESTDIR ?=
 BINDIR  = $(DESTDIR)$(PREFIX)/bin
@@ -20,7 +23,7 @@ HAVE_FISH := $(shell command -v fish 2>/dev/null)
 all: gmk67ctl
 
 gmk67ctl: gmk67ctl.c
-	$(CC) $(CFLAGS) -o $@ $<
+	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
 
 install: gmk67ctl gmk67ctl.1
 	install -d $(BINDIR)
