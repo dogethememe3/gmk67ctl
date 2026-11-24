@@ -629,6 +629,8 @@ static void cmd_help(const char *cmd)
             "-k <key>=macro:<slot>\n");
     } else if (!strcmp(cmd, "reset")) {
         puts("gmk67ctl reset\n\n  Restore the default keymap, clear all macros, and reset the\n  lighting to factory defaults (static white). Also clears\n  gmk67ctl's remembered light/perkey state.");
+    } else if (!strcmp(cmd, "restore")) {
+        puts("gmk67ctl restore\n\n  Re-apply the last lighting and per-key state saved in\n  ~/.config/gmk67ctl/ to the keyboard. Per-key is applied last,\n  so when both are saved the keyboard ends up in per-key mode.");
     }
 }
 
@@ -994,6 +996,37 @@ static int cmd_reset(void)
     return cmd_light(1, white, 0, 16, 11, 0);
 }
 
+/* Re-apply the last lighting / per-key state saved in ~/.config/gmk67ctl/
+ * to the keyboard. Per-key is applied last, so when both are saved the
+ * keyboard ends up in per-key custom mode. */
+static int cmd_restore(void)
+{
+    int applied = 0;
+
+    int effect, rgb[3], random, brightness, speed, direction;
+    if (load_light_state(&effect, rgb, &random, &brightness, &speed,
+                         &direction) == 0) {
+        if (cmd_light(effect, rgb, random, brightness, speed, direction))
+            return 1;
+        say("restored lighting: effect=%d rgb=%d,%d,%d brightness=%d speed=%d\n",
+            effect, rgb[0], rgb[1], rgb[2], brightness, speed);
+        applied = 1;
+    }
+
+    int colors[143][3] = { 0 }, have[143] = { 0 }, pb = 15;
+    int nkeys = load_perkey(colors, have, &pb);
+    if (nkeys > 0) {
+        if (cmd_perkey(colors, have, pb))
+            return 1;
+        say("restored per-key colours: %d key(s), brightness %d\n", nkeys, pb);
+        applied = 1;
+    }
+
+    if (!applied)
+        say("nothing to restore: no saved state in ~/.config/gmk67ctl/\n");
+    return 0;
+}
+
 /* The one read the keyboard offers: 04 f5 + 9 pages = the 576-byte
  * per-key colour area (144 slots x [index, r, g, b]; slot 143 is the
  * aa 55 trailer, not a key). No effect/layer/macro reads exist. */
@@ -1139,6 +1172,8 @@ static void usage(void)
         "\n"
         "  reset                         restore default keymap, macros and\n"
         "                                lighting to factory defaults\n"
+        "  restore                       re-apply the last lighting/per-key\n"
+        "                                state saved in ~/.config/gmk67ctl/\n"
         "\n"
         "notes:\n"
         "  The keyboard cannot report its lighting state, so gmk67ctl\n"
@@ -1152,7 +1187,7 @@ static int is_command(const char *c)
     return !strcmp(c, "list") || !strcmp(c, "keys") || !strcmp(c, "effects") ||
            !strcmp(c, "colors") || !strcmp(c, "status") || !strcmp(c, "info") ||
            !strcmp(c, "light") || !strcmp(c, "perkey") || !strcmp(c, "remap") ||
-           !strcmp(c, "macro") || !strcmp(c, "reset");
+           !strcmp(c, "macro") || !strcmp(c, "reset") || !strcmp(c, "restore");
 }
 
 int main(int argc, char **argv)
@@ -1476,6 +1511,9 @@ int main(int argc, char **argv)
         }
         return rc;
     }
+
+    if (!strcmp(cmd, "restore"))
+        return cmd_restore();
 
     return 1; /* unreachable: validated by is_command() */
 }

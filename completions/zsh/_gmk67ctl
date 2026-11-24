@@ -46,7 +46,8 @@ _gmk67ctl() {
             'perkey:Set per-key colours' \
             'remap:Remap keys' \
             'macro:Write text macros' \
-            'reset:Restore defaults, clear macros'
+            'reset:Restore defaults, clear macros' \
+            'restore:Re-apply last saved lighting/per-key state'
         ;;
     arg)
         local cmd=${words[1]}

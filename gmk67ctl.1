@@ -136,6 +136,14 @@ Restore the default keymaps (top and Fn layers), clear all macros, and
 reset the lighting to factory defaults (static white, brightness 16,
 speed 11). Sending a normal effect also switches the keyboard out of
 per-key custom mode.
+.TP
+.B restore
+Re-apply the last lighting and per-key state saved in
+.I ~/.config/gmk67ctl/
+to the keyboard. Per-key is applied last, so when both are saved the
+keyboard ends up in per-key custom mode. Does nothing (with a note) when
+no state is saved, e.g. right after
+.BR reset .
 .SH EXAMPLES
 .TP
 Lighting effect (breathing blue):
@@ -153,6 +161,9 @@ Remap PgUp to Home:
 .TP
 Restore defaults:
 .B gmk67ctl reset
+.TP
+Re-apply the last saved lighting/per-key state:
+.B gmk67ctl restore
 .SH NOTES
 .IP \(bu 2
 .I /dev/hidraw*

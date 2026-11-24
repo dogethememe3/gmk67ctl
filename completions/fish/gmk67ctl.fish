@@ -42,6 +42,7 @@ complete -c gmk67ctl -n "__fish_use_subcommand" -f -a perkey -d "Set per-key col
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a remap  -d "Remap keys"
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a macro  -d "Write text macros"
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a reset  -d "Restore defaults, clear macros"
+complete -c gmk67ctl -n "__fish_use_subcommand" -f -a restore -d "Re-apply last saved lighting/per-key state"
 
 # global flags
 complete -c gmk67ctl -s d -l device -d "Open this device" -r -a "(__fish_complete_path /dev/hidraw*)"
