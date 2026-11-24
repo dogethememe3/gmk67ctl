@@ -1110,7 +1110,7 @@ static void cmd_status(const char *dev)
         say("%s  brightness: %d/16  speed: %d/16  direction: %d/3\n",
             random ? "  random" : "", brightness, speed, direction);
     } else {
-        say("effect: none set (factory default is 'static')\n");
+        say("effect: none set\n");
     }
 
     int pcolors[143][3] = { 0 }, phave[143] = { 0 }, pb = 15;
