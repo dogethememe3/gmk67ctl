@@ -623,7 +623,7 @@ static void cmd_help(const char *cmd)
             "  Bind a key afterwards with: gmk67ctl remap -l top "
             "-k <key>=macro:<slot>\n");
     } else if (!strcmp(cmd, "reset")) {
-        puts("gmk67ctl reset\n\n  Restore the default keymap, clear all macros, and reset the\n  lighting to factory defaults (static white). Saved state in\n  ~/.config/gmk67ctl/ is kept; use `restore` to re-apply it.");
+        puts("gmk67ctl reset [--perkey]\n\n  Restore the default keymap, clear all macros, and reset the\n  lighting to factory defaults (static white). Saved state in\n  ~/.config/gmk67ctl/ is kept; use `restore` to re-apply it.\n\n  --perkey            only clear the per-key colours on the keyboard\n                      (and exit per-key mode); keymaps, macros and\n                      saved state are untouched\n  -h, --help          show this help");
     } else if (!strcmp(cmd, "restore")) {
         puts("gmk67ctl restore [--perkey]\n\n  Re-apply the last lighting state saved in\n  ~/.config/gmk67ctl/ to the keyboard.\n\n  --perkey            also restore per-key colours, applied last so the\n  keyboard ends up in per-key mode\n  -h, --help          show this help");
     }
@@ -967,6 +967,18 @@ static int cmd_macro(int slots[64], const char *texts[64], int delays[64],
     return send((const uint8_t[]){ 0x04, 0x02 }, 2);
 }
 
+/* Clear the per-key colour area and switch the keyboard out of per-key
+ * custom mode (0x80) by sending factory-default lighting (static white,
+ * brightness 16, speed 11). */
+static int reset_perkey(void)
+{
+    uint8_t zero[576] = { 0 };
+    if (write_perkey_area(zero))
+        return 1;
+    int white[3] = { 255, 255, 255 };
+    return cmd_light(1, white, 0, 16, 11, 0);
+}
+
 static int cmd_reset(void)
 {
     uint8_t zero[576] = { 0 };
@@ -976,19 +988,13 @@ static int cmd_reset(void)
         return 1;
     if (write_layer(0x27, zero))
         return 1;
-    /* clear the per-key colour area so custom mode starts empty */
-    if (write_perkey_area(zero))
-        return 1;
     int slots[64] = { 0 };
     const char *texts[64] = { "" };
     int delays[64] = { 0 };
     if (cmd_macro(slots, texts, delays, 1))
         return 1;
-    /* restore factory-default lighting (static white, brightness 16,
-     * speed 11); sending a normal effect also switches the keyboard out
-     * of per-key custom mode (0x80) */
-    int white[3] = { 255, 255, 255 };
-    return cmd_light(1, white, 0, 16, 11, 0);
+    /* clear the per-key colour area and restore factory-default lighting */
+    return reset_perkey();
 }
 
 /* Re-apply the last lighting state saved in ~/.config/gmk67ctl/ to the
@@ -1168,8 +1174,10 @@ static void usage(void)
         "          text macros: letters/digits/symbols + {ENTER} {TAB} etc.\n"
         "          slots are assigned 0..n-1 in order; replaces all macros\n"
         "\n"
-        "  reset                         restore default keymap, macros and\n"
-        "                                lighting to factory defaults\n"
+        "  reset [--perkey]              restore default keymap, macros and\n"
+        "                                lighting to factory defaults;\n"
+        "                                --perkey only clears the per-key\n"
+        "                                colours on the keyboard\n"
         "  restore [--perkey]            re-apply the last lighting state\n"
         "                                saved in ~/.config/gmk67ctl/;\n"
         "                                --perkey also restores per-key\n"
@@ -1503,8 +1511,24 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    if (!strcmp(cmd, "reset"))
+    if (!strcmp(cmd, "reset")) {
+        int perkey = 0;
+        while (i < argc) {
+            if (!strcmp(argv[i], "--perkey"))
+                perkey = 1;
+            else {
+                fprintf(stderr, "bad reset option %s\n", argv[i]);
+                return 1;
+            }
+            i++;
+        }
+        if (perkey) {
+            if (!g_quiet)
+                fprintf(stderr, "clearing per-key colours...\n");
+            return reset_perkey();
+        }
         return cmd_reset();
+    }
 
     if (!strcmp(cmd, "restore")) {
         int perkey = 0;

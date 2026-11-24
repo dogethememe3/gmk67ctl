@@ -95,6 +95,14 @@ _gmk67ctl() {
                 '-q[suppress informational output]' \
                 '--quiet[suppress informational output]'
             ;;
+        reset)
+            _arguments \
+                '--perkey[only clear the per-key colours on the keyboard]' \
+                '-h[show reset options]' \
+                '--help[show reset options]' \
+                '-q[suppress informational output]' \
+                '--quiet[suppress informational output]'
+            ;;
         restore)
             _arguments \
                 '--perkey[also restore per-key colours]' \

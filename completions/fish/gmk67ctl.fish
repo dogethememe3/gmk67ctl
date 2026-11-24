@@ -95,6 +95,12 @@ complete -c gmk67ctl -n "__fish_seen_subcommand_from macro" -f -r \
 complete -c gmk67ctl -n "__fish_seen_subcommand_from macro" -f \
     -s h -l help -d "Show macro options"
 
+# reset
+complete -c gmk67ctl -n "__fish_seen_subcommand_from reset" -f \
+    -l perkey -d "Only clear the per-key colours on the keyboard"
+complete -c gmk67ctl -n "__fish_seen_subcommand_from reset" -f \
+    -s h -l help -d "Show reset options"
+
 # restore
 complete -c gmk67ctl -n "__fish_seen_subcommand_from restore" -f \
     -l perkey -d "Also restore per-key colours"
