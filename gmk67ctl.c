@@ -569,7 +569,7 @@ static void light_help(void)
         "\n"
         "  -e <effect>   effect name or id (see `gmk67ctl effects`); `off` turns the light off\n"
         "  -c <colour>   preset name (see `gmk67ctl colors`), #RRGGBB, or R,G,B\n"
-        "  -r            random/rainbow colour\n"
+        "  -r            random/rainbow colour (overridden by -c)\n"
         "  -b <0-16>     brightness; 0 turns the light off\n"
         "  -s <0-16>     speed; 0 freezes the animation\n"
         "  -d <0-3>      direction\n"
@@ -1325,6 +1325,10 @@ int main(int argc, char **argv)
                 if (parse_color(argv[++i], rgb))
                     return 1;
                 have_color = 1;
+                /* an explicit colour wins over -r (and over the saved
+                 * random flag): -c means a solid colour */
+                random = 0;
+                set_r = 1;
             } else if (!strcmp(argv[i], "-r")) {
                 random = 1;
                 set_r = 1;
