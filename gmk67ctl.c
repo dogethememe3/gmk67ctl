@@ -967,7 +967,7 @@ static int text_to_events(const char *text, uint8_t ev[1024][2], int *n)
                     for (int k = 0; k < 14; k++)
                         if (!strcmp(name, SP[k].n)) {
                             usage = SP[k].u;
-                            i = (int)(c - T) + 1;
+                            i = (int)(c - T);
                             goto tap;
                         }
                 }
@@ -1037,7 +1037,7 @@ static int build_macro_area(uint8_t area[576], int slots[64],
     int pos = MACRO_BASE;
     for (int s = 0; s < nslots; s++) {
         uint8_t ev[1024][2];
-        int n;
+        int n = 0;
         if (text_to_events(texts[s], ev, &n))
             return -1;
         int items = 0, len = 10;
