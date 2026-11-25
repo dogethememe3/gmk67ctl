@@ -1148,24 +1148,18 @@ static void cmd_status(const char *dev)
         if (pkl)
             say("  keep-light base: #%02x%02x%02x\n",
                 pbase[0], pbase[1], pbase[2]);
-        if (nset <= 16) {
-            int col = 0;
-            for (int i = 0; i < 143; i++)
-                if (phave[i]) {
-                    const char *n = key_name_by_index(i);
-                    const char *cn = color_name_by_rgb(pcolors[i][0],
-                                                      pcolors[i][1],
-                                                      pcolors[i][2]);
-                    say("  %s: #%02x%02x%02x", n ? n : "?",
-                        pcolors[i][0], pcolors[i][1], pcolors[i][2]);
-                    if (cn)
-                        say(" (%s)", cn);
-                    if (++col % 4 == 0)
-                        say("\n");
-                }
-            if (col % 4)
+        for (int i = 0; i < 143; i++)
+            if (phave[i]) {
+                const char *n = key_name_by_index(i);
+                const char *cn = color_name_by_rgb(pcolors[i][0],
+                                                  pcolors[i][1],
+                                                  pcolors[i][2]);
+                say("  %s: #%02x%02x%02x", n ? n : "?",
+                    pcolors[i][0], pcolors[i][1], pcolors[i][2]);
+                if (cn)
+                    say(" (%s)", cn);
                 say("\n");
-        }
+            }
     } else {
         say("per-key: none set\n");
     }
