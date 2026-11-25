@@ -295,6 +295,8 @@ static int open_keyboard(const char *forced)
 {
     if (forced) {
         fd = open(forced, O_RDWR);
+        if (fd < 0)
+            fprintf(stderr, "cannot open %s: %s\n", forced, strerror(errno));
         return fd;
     }
     for_each_hidraw(cb_hidraw);
@@ -311,7 +313,7 @@ static int open_keyboard(const char *forced)
     if (g_ndevs > 0) {
         fd = open(g_devs[0].path, O_RDWR);
         if (fd >= 0)
-            fprintf(stderr, "opened %s (no interface 0 found)\n",
+            fprintf(stderr, "warning: opened %s (no interface 0 found)\n",
                     g_devs[0].path);
         return fd;
     }
@@ -327,7 +329,8 @@ static int report_set(const uint8_t r[RS])
     buf[0] = 0; /* report id */
     memcpy(buf + 1, r, RS);
     if (ioctl(fd, HIDIOCSFEATURE(RS + 1), buf) < 0) {
-        fprintf(stderr, "SFEATURE: %s\n", strerror(errno));
+        fprintf(stderr, "failed to send HID feature report: %s\n",
+                strerror(errno));
         return -1;
     }
     return 0;
@@ -339,7 +342,8 @@ static int report_get(uint8_t r[RS])
     memset(buf, 0, sizeof buf);
     buf[0] = 0;
     if (ioctl(fd, HIDIOCGFEATURE(RS + 1), buf) < 0) {
-        fprintf(stderr, "GFEATURE: %s\n", strerror(errno));
+        fprintf(stderr, "failed to get HID feature report: %s\n",
+                strerror(errno));
         return -1;
     }
     memcpy(r, buf + 1, RS);
@@ -808,7 +812,7 @@ static int cmd_remap(int fn_layer, const char *pairs[], int np)
         if (!strncasecmp(target, "macro:", 6)) {
             int slot = atoi(target + 6);
             if (slot < 0 || slot > 199) {
-                fprintf(stderr, "macro slot out of range\n");
+                fprintf(stderr, "macro slot out of range (0-199)\n");
                 return 1;
             }
             fill_table(table, idx, 6, 0, (uint8_t)slot);
@@ -920,7 +924,7 @@ static int text_to_events(const char *text, uint8_t ev[1024][2], int *n)
                     break;
                 }
             if (!found) {
-                fprintf(stderr, "can't encode char '%c' in macro\n", ch);
+                fprintf(stderr, "cannot encode char '%c' in macro\n", ch);
                 return -1;
             }
         }
@@ -1339,7 +1343,9 @@ int main(int argc, char **argv)
                     const struct effect_def *e =
                         effect_by_name(v);
                     if (!e) {
-                        fprintf(stderr, "unknown effect '%s'\n", v);
+                        fprintf(stderr,
+                                "unknown effect '%s' (see: gmk67ctl effects)\n",
+                                v);
                         return 1;
                     }
                     effect = e->id;
@@ -1446,7 +1452,7 @@ int main(int argc, char **argv)
                         char *eq = strrchr(tok, '=');
                         if (!eq) {
                             fprintf(stderr,
-                                    "per-key: '%s' needs "
+                                    "'%s' needs "
                                     "key[,key...]=R,G,B|#RRGGBB|name\n",
                                     tok);
                             return 1;
@@ -1466,14 +1472,15 @@ int main(int argc, char **argv)
                             char key[32];
                             if (end - start >= (int)sizeof key) {
                                 fprintf(stderr,
-                                        "bad key name in '%s'\n", tok);
+                                        "key name too long in '%s'\n", tok);
                                 return 1;
                             }
                             snprintf(key, sizeof key, "%.*s",
                                      (int)(end - start), start);
                             int idx = key_index(key);
                             if (idx < 0) {
-                                fprintf(stderr, "unknown key '%s'\n",
+                                fprintf(stderr,
+                                        "unknown key '%s' (see: gmk67ctl keys)\n",
                                         key);
                                 return 1;
                             }
@@ -1490,7 +1497,7 @@ int main(int argc, char **argv)
                 }
                 if (!got) {
                     fprintf(stderr,
-                            "per-key: -k needs "
+                            "-k needs "
                             "key[,key...]=R,G,B|#RRGGBB|name\n");
                     return 1;
                 }
@@ -1608,7 +1615,8 @@ int main(int argc, char **argv)
             if (!strcmp(argv[i], "-k")) {
                 const char *k = opt_value(&i, argc, argv, "-k");
                 if (key_index(k) < 0) {
-                    fprintf(stderr, "unknown key '%s'\n", k);
+                    fprintf(stderr,
+                            "unknown key '%s' (see: gmk67ctl keys)\n", k);
                     return 1;
                 }
                 /* -t must follow */
