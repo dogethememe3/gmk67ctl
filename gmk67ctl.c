@@ -148,10 +148,13 @@ static int load_light_state(int *effect, int rgb[3], int *random,
 }
 
 static int save_perkey(const int colors[143][3], const int have[143],
-                       int brightness)
+                       int brightness, int keep_light, const int base_rgb[3])
 {
     char val[2048];
     int pos = snprintf(val, sizeof val, "brightness %d\n", brightness);
+    if (keep_light)
+        pos += snprintf(val + pos, sizeof val - pos, "base %d %d %d\n",
+                        base_rgb[0], base_rgb[1], base_rgb[2]);
     for (int i = 0; i < 143; i++)
         if (have[i])
             pos += snprintf(val + pos, sizeof val - pos, "%d %d %d %d\n",
@@ -159,13 +162,18 @@ static int save_perkey(const int colors[143][3], const int have[143],
     return state_write("perkey", val);
 }
 
-/* Returns the number of custom keys, or -1 when nothing was set. */
-static int load_perkey(int colors[143][3], int have[143], int *brightness)
+/* Returns the number of custom keys, or -1 when nothing was set.
+ * When the state was saved with --keep-light, *keep_light is set to 1 and
+ * base_rgb holds the colour the non-custom keys were filled with. */
+static int load_perkey(int colors[143][3], int have[143], int *brightness,
+                       int *keep_light, int base_rgb[3])
 {
     char buf[2048] = { 0 };
     if (state_read("perkey", buf, sizeof buf) < 0)
         return -1;
     *brightness = 15;
+    *keep_light = 0;
+    base_rgb[0] = base_rgb[1] = base_rgb[2] = 0;
     int nset = 0;
     for (char *line = buf; *line; ) {
         char *nl = strchr(line, '\n');
@@ -173,6 +181,10 @@ static int load_perkey(int colors[143][3], int have[143], int *brightness)
             *nl = 0;
         if (!strncmp(line, "brightness ", 11)) {
             *brightness = atoi(line + 11);
+        } else if (!strncmp(line, "base ", 5)) {
+            if (sscanf(line + 5, "%d %d %d", &base_rgb[0], &base_rgb[1],
+                       &base_rgb[2]) == 3)
+                *keep_light = 1;
         } else {
             int v[4];
             if (sscanf(line, "%d %d %d %d", &v[0], &v[1], &v[2], &v[3]) == 4 &&
@@ -696,9 +708,20 @@ static int write_perkey_area(uint8_t area[576])
 }
 
 static int cmd_perkey(int colors[143][3], int have[143], int brightness,
-                      const int base_rgb[3])
+                      int keep_light, const int base_rgb[3])
 {
     uint8_t area[576] = { 0 };
+    /* Custom mode (0x80) only lights keys that have an entry in the
+     * per-key area, so to keep the main light visible (--keep-light) fill
+     * every key with its colour first, then apply the custom keys on top.
+     * Without it only the custom keys are listed and the rest stay dark. */
+    if (keep_light)
+        for (int i = 0; i < 143; i++) {
+            area[i * 4] = (uint8_t)i;
+            area[i * 4 + 1] = base_rgb[0];
+            area[i * 4 + 2] = base_rgb[1];
+            area[i * 4 + 3] = base_rgb[2];
+        }
     for (int i = 0; i < 143; i++)
         if (have[i]) {
             area[i * 4] = (uint8_t)i;
@@ -710,10 +733,7 @@ static int cmd_perkey(int colors[143][3], int have[143], int brightness,
     if (write_perkey_area(area))
         return 1;
 
-    /* switch to per-key custom mode (0x80). Bytes 1-3 of the effect page
-     * are the base colour shown by keys that have no custom colour: pass
-     * {0,0,0} to leave them dark, or the main light colour to keep it
-     * visible (--keep-light). */
+    /* switch to per-key custom mode (0x80) */
     if (txn_begin())
         return 1;
     uint8_t hdr2[] = { 0x04, 0x13, 0, 0, 0, 0, 0, 0, 1 };
@@ -721,9 +741,6 @@ static int cmd_perkey(int colors[143][3], int have[143], int brightness,
         return 1;
     uint8_t page[RS] = { 0 };
     page[0] = 0x80;
-    page[1] = base_rgb[0];
-    page[2] = base_rgb[1];
-    page[3] = base_rgb[2];
     page[8] = 1;
     page[9] = brightness;
     page[10] = 0x0f;
@@ -1035,11 +1052,10 @@ static int cmd_restore(int perkey)
 
     if (perkey) {
         int colors[143][3] = { 0 }, have[143] = { 0 }, pb = 15;
-        int nkeys = load_perkey(colors, have, &pb);
+        int kl = 0, base[3] = { 0 };
+        int nkeys = load_perkey(colors, have, &pb, &kl, base);
         if (nkeys > 0) {
-            /* the main light is restored separately above, so the base
-             * colour for non-custom keys stays dark */
-            if (cmd_perkey(colors, have, pb, (const int[3]){ 0, 0, 0 }))
+            if (cmd_perkey(colors, have, pb, kl, base))
                 return 1;
             say("restored per-key colours: %d key(s), brightness %d\n", nkeys, pb);
             applied = 1;
@@ -1124,9 +1140,13 @@ static void cmd_status(const char *dev)
     }
 
     int pcolors[143][3] = { 0 }, phave[143] = { 0 }, pb = 15;
-    int nset = load_perkey(pcolors, phave, &pb);
+    int pkl = 0, pbase[3] = { 0 };
+    int nset = load_perkey(pcolors, phave, &pb, &pkl, pbase);
     if (nset > 0) {
         say("per-key: %d key(s) custom, brightness %d/16\n", nset, pb);
+        if (pkl)
+            say("  keep-light base: #%02x%02x%02x\n",
+                pbase[0], pbase[1], pbase[2]);
         if (nset <= 16) {
             int col = 0;
             for (int i = 0; i < 143; i++)
@@ -1472,7 +1492,9 @@ int main(int argc, char **argv)
         if (brightness > 16) brightness = 16;
         /* base colour for keys with no custom colour: dark by default,
          * or the last main light colour with --keep-light (factory
-         * white when no light state is saved) */
+         * white when no light state is saved). With --keep-light every key
+         * is filled with this colour so the main light stays visible
+         * (custom mode only lights keys present in the per-key area). */
         int base[3] = { 0, 0, 0 };
         if (keep_light) {
             int e, r[3], rand, b, s, d;
@@ -1483,9 +1505,9 @@ int main(int argc, char **argv)
             } else
                 base[0] = base[1] = base[2] = 255;
         }
-        if (cmd_perkey(colors, have, brightness, base))
+        if (cmd_perkey(colors, have, brightness, keep_light, base))
             return 1;
-        save_perkey(colors, have, brightness);
+        save_perkey(colors, have, brightness, keep_light, base);
         say("per-key: saved and switched to per-key mode\n");
         return 0;
     }
