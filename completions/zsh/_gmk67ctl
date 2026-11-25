@@ -59,7 +59,6 @@ _gmk67ctl() {
             'colors:List preset colour names' \
             'info:Request a state read' \
             'light:Set lighting effect' \
-            'per-key:Set per-key colours' \
             'remap:Remap keys' \
             'macro:Write text macros' \
             'reset:Restore defaults, clear macros' \
@@ -71,28 +70,32 @@ _gmk67ctl() {
         [[ $cmd == "-d" ]] && cmd=${words[3]}   # skip "-d <device>"
         case $cmd in
         light)
-            _arguments \
-                '-e[effect]: :_gmk67ctl_effects' \
-                '-c[colour (name, #RRGGBB, or R,G,B)]: :_gmk67ctl_colors' \
-                '-r[random/rainbow colour]' \
-                '-b[brightness 0-16]: :_gmk67ctl_num16' \
-                '-s[speed 0-16]: :_gmk67ctl_num16' \
-                '-d[direction 0-3]: :_gmk67ctl_num4' \
-                '-h[show light options]' \
-                '--help[show light options]' \
-                '-q[suppress informational output]' \
-                '--quiet[suppress informational output]'
-            ;;
-        per-key)
-            _arguments \
-                '-k[key[,key...]=R,G,B|#RRGGBB|name]: :_gmk67ctl_keys' \
-                '--all[set every key to one colour]: :_gmk67ctl_colors' \
-                '--brightness[brightness 0-16]: :_gmk67ctl_num16' \
-                '--base[colour the non-custom keys are filled with]: :_gmk67ctl_colors' \
-                '-h[show per-key options]' \
-                '--help[show per-key options]' \
-                '-q[suppress informational output]' \
-                '--quiet[suppress informational output]'
+            if [[ -n "${words[(I)per-key]}" ]]; then
+                # per-key subcommand: complete its options
+                _arguments \
+                    '-k[key[,key...]=R,G,B|#RRGGBB|name]: :_gmk67ctl_keys' \
+                    '--all[set every key to one colour]: :_gmk67ctl_colors' \
+                    '--brightness[brightness 0-16]: :_gmk67ctl_num16' \
+                    '--base[colour the non-custom keys are filled with]: :_gmk67ctl_colors' \
+                    '-h[show per-key options]' \
+                    '--help[show per-key options]' \
+                    '-q[suppress informational output]' \
+                    '--quiet[suppress informational output]'
+            else
+                # `per-key` is not offered as a word candidate: zsh auto-inserts
+                # a lone candidate on TAB, which would jam it into the line.
+                _arguments -C \
+                    '-e[effect]: :_gmk67ctl_effects' \
+                    '-c[colour (name, #RRGGBB, or R,G,B)]: :_gmk67ctl_colors' \
+                    '-r[random/rainbow colour]' \
+                    '-b[brightness 0-16]: :_gmk67ctl_num16' \
+                    '-s[speed 0-16]: :_gmk67ctl_num16' \
+                    '-d[direction 0-3]: :_gmk67ctl_num4' \
+                    '-h[show light options]' \
+                    '--help[show light options]' \
+                    '-q[suppress informational output]' \
+                    '--quiet[suppress informational output]'
+            fi
             ;;
         remap)
             _arguments \

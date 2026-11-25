@@ -580,6 +580,7 @@ static void light_help(void)
 {
     puts(
         "gmk67ctl light [-e <effect>] [-c R,G,B|#RRGGBB|name] [-r] [-b <0-16>] [-s <0-16>] [-d <0-3>]\n"
+        "gmk67ctl light per-key -k <key>[,<key>...]=R,G,B|#RRGGBB|name ... [...]\n"
         "\n"
         "  -e <effect>   effect name or id (see `gmk67ctl effects`); `off` turns the light off\n"
         "  -c <colour>   preset name (see `gmk67ctl colors`), #RRGGBB, or R,G,B\n"
@@ -590,7 +591,37 @@ static void light_help(void)
         "  -h, --help    show this help\n"
         "\n"
         "  Any option omitted keeps the last value set by gmk67ctl\n"
-        "  (factory defaults when nothing was set yet).\n");
+        "  (factory defaults when nothing was set yet).\n"
+        "\n"
+        "  per-key:      set per-key colours and switch to per-key mode\n"
+        "                (see `gmk67ctl light per-key -h`)\n");
+}
+
+static void perkey_help(void)
+{
+    puts(
+        "gmk67ctl light per-key -k <key>[,<key>...]=R,G,B|#RRGGBB|name ... "
+        "[--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [--base <colour>]\n"
+        "\n"
+        "  -k <key>[,<key>...]=<colour>  set one or more keys (list "
+        "separated by ',') to a colour;\n"
+        "                                <colour>: preset name (see "
+        "`colors`), #RRGGBB, or R,G,B\n"
+        "  --all <colour>            set every key to a colour\n"
+        "  --brightness <0-16>       per-key brightness (defaults to the\n"
+        "                                previous per-key brightness, else\n"
+        "                                the last main light brightness)\n"
+        "  --base <colour>           colour the non-custom keys are filled\n"
+        "                                with (defaults to the previously\n"
+        "                                saved per-key base, else the last\n"
+        "                                main light colour)\n"
+        "  -h, --help                show this help\n"
+        "\n"
+        "  Sets per-key colours and switches to per-key mode. Colours set\n"
+        "  by earlier per-key runs are kept; only the keys named in this\n"
+        "  run change. --base fills only keys without a custom entry, so\n"
+        "  earlier custom keys keep their colours; use --all or\n"
+        "  `reset --per-key` to clear them.\n");
 }
 
 static void cmd_help(const char *cmd)
@@ -607,30 +638,6 @@ static void cmd_help(const char *cmd)
         puts("gmk67ctl colors\n\n  List the preset colour names usable with -c / -k / --all.");
     } else if (!strcmp(cmd, "info")) {
         puts("gmk67ctl info\n\n  Request a state read from the device (best effort).");
-    } else if (!strcmp(cmd, "per-key")) {
-        puts(
-            "gmk67ctl per-key -k <key>[,<key>...]=R,G,B|#RRGGBB|name ... "
-            "[--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [--base <colour>]\n"
-            "\n"
-            "  -k <key>[,<key>...]=<colour>  set one or more keys (list "
-            "separated by ',') to a colour;\n"
-            "                                <colour>: preset name (see "
-            "`colors`), #RRGGBB, or R,G,B\n"
-            "  --all <colour>            set every key to a colour\n"
-            "  --brightness <0-16>       per-key brightness (defaults to the\n"
-            "                                previous per-key brightness, else\n"
-            "                                the last main light brightness)\n"
-            "  --base <colour>           colour the non-custom keys are filled\n"
-            "                                with (defaults to the previously\n"
-            "                                saved per-key base, else the last\n"
-            "                                main light colour)\n"
-            "  -h, --help                show this help\n"
-            "\n"
-            "  Sets per-key colours and switches to per-key mode. Colours set\n"
-            "  by earlier per-key runs are kept; only the keys named in this\n"
-            "  run change. --base fills only keys without a custom entry, so\n"
-            "  earlier custom keys keep their colours; use --all or\n"
-            "  `reset --per-key` to clear them.\n");
     } else if (!strcmp(cmd, "remap")) {
         puts(
             "gmk67ctl remap -l <top|fn> -k <key>=<target> ...\n"
@@ -1211,8 +1218,8 @@ static void usage(void)
         "          -b 0 turns the light off, -s 0 freezes the animation;\n"
         "          any option omitted keeps the last value set by gmk67ctl\n"
         "          (factory defaults when none)\n"
-        "\n"
-        "  per-key -k <key>[,<key>...]=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [--base <colour>] [-h]\n"
+        "  light per-key -k <key>[,<key>...]=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name]\n"
+        "              [--brightness <0-16>] [--base <colour>] [-h]\n"
         "          set per-key colours and switch to per-key mode; --base sets\n"
         "          the colour the non-custom keys are filled with\n"
         "\n"
@@ -1248,7 +1255,7 @@ static int is_command(const char *c)
 {
     return !strcmp(c, "list") || !strcmp(c, "keys") || !strcmp(c, "effects") ||
            !strcmp(c, "colors") || !strcmp(c, "info") ||
-           !strcmp(c, "light") || !strcmp(c, "per-key") || !strcmp(c, "remap") ||
+           !strcmp(c, "light") || !strcmp(c, "remap") ||
            !strcmp(c, "macro") || !strcmp(c, "reset") ||
            !strcmp(c, "full-reset") || !strcmp(c, "restore");
 }
@@ -1296,6 +1303,13 @@ int main(int argc, char **argv)
 
     // -h/--help on a command shows that command's help; scanned before
     // open_keyboard so help never needs the device.
+    if (!strcmp(cmd, "light") && i < argc && !strcmp(argv[i], "per-key")) {
+        for (int j = i; j < argc; j++)
+            if (!strcmp(argv[j], "-h") || !strcmp(argv[j], "--help")) {
+                perkey_help();
+                return 0;
+            }
+    }
     for (int j = i; j < argc; j++)
         if (!strcmp(argv[j], "-h") || !strcmp(argv[j], "--help")) {
             cmd_help(cmd);
@@ -1326,7 +1340,8 @@ int main(int argc, char **argv)
     if (!strcmp(cmd, "info"))
         return cmd_info();
 
-    if (!strcmp(cmd, "light")) {
+    if (!strcmp(cmd, "light") &&
+        (i >= argc || strcmp(argv[i], "per-key"))) {
         int effect = -1, rgb[3] = { 255, 255, 255 }, random = 0;
         int brightness = 16, speed = 11, direction = 0;
         int have_color = 0, set_r = 0, set_b = 0, set_s = 0, set_d = 0;
@@ -1362,8 +1377,15 @@ int main(int argc, char **argv)
                 random = 1;
                 set_r = 1;
             } else if (!strcmp(argv[i], "-b")) {
-                brightness = atoi(opt_value(&i, argc, argv, "-b"));
-                set_b = 1;
+                const char *v = opt_value(&i, argc, argv, "-b");
+                if (isdigit((unsigned char)v[0])) {
+                    brightness = atoi(v);
+                    set_b = 1;
+                } else {
+                    fprintf(stderr,
+                            "bad brightness value '%s' (use 0-16)\n", v);
+                    return 1;
+                }
             } else if (!strcmp(argv[i], "-s")) {
                 speed = atoi(opt_value(&i, argc, argv, "-s"));
                 set_s = 1;
@@ -1416,7 +1438,8 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    if (!strcmp(cmd, "per-key")) {
+    if (!strcmp(cmd, "light") && i < argc && !strcmp(argv[i], "per-key")) {
+        i++; /* consume the subcommand word */
         int colors[143][3] = { 0 }, have[143] = { 0 };
         int brightness = 15;
         int have_bright = 0;
@@ -1434,9 +1457,9 @@ int main(int argc, char **argv)
             if (!strcmp(argv[i], "-k")) {
                 /* -k takes one or more key[,key...]=colour tokens, separated
                  * by spaces and/or spread across several arguments:
-                 *     gmk67ctl per-key -k a=red b=blue
-                 *     gmk67ctl per-key -k "a=red b=blue"
-                 *     gmk67ctl per-key -k a,c=#ffffff enter=#cccccc
+                 *     gmk67ctl light per-key -k a=red b=blue
+                 *     gmk67ctl light per-key -k "a=red b=blue"
+                 *     gmk67ctl light per-key -k a,c=#ffffff enter=#cccccc
                  * A key may be a ','-separated list sharing one colour
                  * (a,c=red). Space is the token separator; ',' after '=' is
                  * a colour separator (R,G,B). */

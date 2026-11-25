@@ -77,7 +77,6 @@ complete -c gmk67ctl -n "__fish_use_subcommand" -f -a effects -d "List lighting 
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a colors -d "List preset colour names"
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a info   -d "Request a state read"
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a light  -d "Set lighting effect"
-complete -c gmk67ctl -n "__fish_use_subcommand" -f -a per-key -d "Set per-key colours"
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a remap  -d "Remap keys"
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a macro  -d "Write text macros"
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a reset  -d "Restore defaults, clear macros"
@@ -89,25 +88,42 @@ complete -c gmk67ctl -s d -l device -d "Open this device" -r -a "(__fish_complet
 complete -c gmk67ctl -f -s q -l quiet  -d "Suppress informational output"
 complete -c gmk67ctl -f -s h -l help   -d "Show usage"
 
+# gmk67ctl takes no file arguments anywhere (the device path is handled by
+# the -d option below), so disable file completion globally: with zero word
+# candidates fish would otherwise fall back to inserting file paths.
+complete -c gmk67ctl -f
+
+# True when the line has `light` but not `per-key`. A `complete -n` condition
+# string can't express `A and not B`: fish parses the whole string as a single
+# command, so `and` is swallowed into the argument list. Inside a function
+# body `and` is a real keyword, so the logic only works there.
+function __gmk67ctl_in_light
+    __fish_seen_subcommand_from light
+    and not __fish_seen_subcommand_from per-key
+end
+
 # light
 # -r (require-parameter) on every value-taking option: fish only completes the
 # spaced form "-e <TAB>" when the option requires a parameter.
-complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
+# `per-key` is deliberately NOT offered as a word candidate: fish auto-inserts
+# a lone candidate on <TAB>, which would jam `per-key` into the line.
+complete -c gmk67ctl -n "__gmk67ctl_in_light" -f -r \
     -s e -d "Effect" -a "(__gmk67ctl_names effects)"
-complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
+complete -c gmk67ctl -n "__gmk67ctl_in_light" -f -r \
     -s c -d "Colour (name, #RRGGBB, or R,G,B)" -a "(__gmk67ctl_colors)"
-complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f \
+complete -c gmk67ctl -n "__gmk67ctl_in_light" -f \
     -s r -d "Random/rainbow colour"
-complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
+complete -c gmk67ctl -n "__gmk67ctl_in_light" -f -r \
     -s b -d "Brightness 0-16" -a "(seq 0 16)"
-complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
+complete -c gmk67ctl -n "__gmk67ctl_in_light" -f -r \
     -s s -d "Speed 0-16" -a "(seq 0 16)"
-complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
+complete -c gmk67ctl -n "__gmk67ctl_in_light" -f -r \
     -s d -d "Direction 0-3" -a "(seq 0 3)"
-complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f \
+complete -c gmk67ctl -n "__gmk67ctl_in_light" -f \
     -s h -l help -d "Show light options"
 
-# per-key
+# per-key (subcommand of light); only active once `per-key` itself has been
+# typed, so plain `light` options never mix in per-key ones.
 complete -c gmk67ctl -n "__fish_seen_subcommand_from per-key" -f -r \
     -s k -d "key[,key...]=R,G,B|#RRGGBB|name" -a "(__gmk67ctl_names keys)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from per-key" -f -r \

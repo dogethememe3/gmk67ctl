@@ -27,7 +27,7 @@ gmk67ctl colors                        list preset colour names
 gmk67ctl info                          request a state read (best effort)
 
 gmk67ctl light [-e <effect>] [-c R,G,B|#RRGGBB|name] [-r] [-b <0-16>] [-s <0-16>] [-d <0-3>] [-h]
-gmk67ctl per-key -k <key>[,<key>...]=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [--base <colour>] [-h]
+gmk67ctl light per-key -k <key>[,<key>...]=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [--base <colour>] [-h]
 gmk67ctl remap -l <top|fn> -k <key>=<target> ... [-h]
 gmk67ctl macro -k <key> -t '<text>' [-d <ms>] ... [-h]
 gmk67ctl reset [--per-key]              restore default keymap, macros and lighting;
@@ -48,7 +48,7 @@ gmk67ctl full-reset                     restore factory defaults and remove
   the last value set by gmk67ctl (factory defaults when nothing was set),
   so `light -b 10` only changes the brightness. `light -h` prints all
   options.
-- `per-key`: `-k` takes `<key>[,<key>...]` (a `,`-separated list sharing one
+- `light per-key`: `-k` takes `<key>[,<key>...]` (a `,`-separated list sharing one
   colour — e.g. `a,c=red`) and `--all` a preset name, `#RRGGBB`, or
   `R,G,B`; saves per-key colours, sets the per-key brightness
   (`--brightness 0` turns the key lights off; omitted, it keeps the
@@ -86,11 +86,11 @@ gmk67ctl light -e off                  # backlight off
 gmk67ctl light -b 0                    # also off (brightness 0)
 
 # per-key colours
-gmk67ctl per-key -k a=red               # one key
-gmk67ctl per-key -k a,s,d,f=blue        # several keys, one colour
-gmk67ctl per-key -k caps=white -k enter=green
-gmk67ctl per-key --all 20,20,20 --brightness 8   # dim every key
-gmk67ctl per-key -k a=red --base blue      # rest filled with blue
+gmk67ctl light per-key -k a=red               # one key
+gmk67ctl light per-key -k a,s,d,f=blue        # several keys, one colour
+gmk67ctl light per-key -k caps=white -k enter=green
+gmk67ctl light per-key --all 20,20,20 --brightness 8   # dim every key
+gmk67ctl light per-key -k a=red --base blue      # rest filled with blue
 
 # remapping (each write replaces the whole layer table)
 gmk67ctl remap -l top -k esc=caps -k caps=esc   # swap Esc/Caps
