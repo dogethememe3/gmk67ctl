@@ -68,7 +68,7 @@ _gmk67ctl() {
             ;;
         per-key)
             _arguments \
-                '-k[key[|key...]=R,G,B|#RRGGBB|name]: :_gmk67ctl_keys' \
+                '-k[key[,key...]=R,G,B|#RRGGBB|name]: :_gmk67ctl_keys' \
                 '--all[set every key to one colour]: :_gmk67ctl_colors' \
                 '--brightness[brightness 0-16]: :_gmk67ctl_num16' \
                 '--keep-light[non-custom keys keep the last main light colour]' \

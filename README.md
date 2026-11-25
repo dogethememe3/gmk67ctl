@@ -27,7 +27,7 @@ gmk67ctl colors                        list preset colour names
 gmk67ctl info                          request a state read (best effort)
 
 gmk67ctl light [-e <effect>] [-c R,G,B|#RRGGBB|name] [-r] [-b <0-16>] [-s <0-16>] [-d <0-3>] [-h]
-gmk67ctl per-key -k <key>[,|<key>...]=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [--keep-light] [-h]
+gmk67ctl per-key -k <key>[,<key>...]=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [--keep-light] [-h]
 gmk67ctl remap -l <top|fn> -k <key>=<target> ... [-h]
 gmk67ctl macro -k <key> -t '<text>' [-d <ms>] ... [-h]
 gmk67ctl reset [--per-key]              restore default keymap, macros and lighting;
@@ -48,9 +48,8 @@ gmk67ctl full-reset                     restore factory defaults and remove
   the last value set by gmk67ctl (factory defaults when nothing was set),
   so `light -b 10` only changes the brightness. `light -h` prints all
   options.
-- `per-key`: `-k` takes `<key>[,|<key>...]` (a list of keys separated by
-  `,` and/or `|` sharing one colour — e.g. `a,c=red`; quote the token in
-  the shell if it contains `|`) and `--all` a preset name, `#RRGGBB`, or
+- `per-key`: `-k` takes `<key>[,<key>...]` (a `,`-separated list sharing one
+  colour — e.g. `a,c=red`) and `--all` a preset name, `#RRGGBB`, or
   `R,G,B`; saves per-key
   colours, sets the per-key brightness (`--brightness 0` turns the key
   lights off) and switches the keyboard into per-key mode (effect `0x80`).
