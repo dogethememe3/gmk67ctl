@@ -1374,6 +1374,9 @@ int main(int argc, char **argv)
                     return 1;
                 }
                 set_d = 1;
+            } else {
+                fprintf(stderr, "bad light option %s\n", argv[i]);
+                return 1;
             }
             i++;
         }
