@@ -502,7 +502,6 @@ static void cmd_effects(void)
 {
     for (int i = 0; i < NEFFECTS; i++)
         say("%-10s %d\n", EFFECTS[i].name, EFFECTS[i].id);
-    say("%-10s 0x80  (per-key custom mode)\n", "perkey");
 }
 
 /* Preset colours — the vendor app palette (what FN+-> cycles through).
