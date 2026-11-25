@@ -745,7 +745,7 @@ static void cmd_help(const char *cmd)
     } else if (!strcmp(cmd, "full-reset")) {
         puts("gmk67ctl full-reset\n\n  Same as `reset`, but also removes all saved state in\n  ~/.config/gmk67ctl/ (effect and per-key state files and their\n  directory), so the status output goes back to \"none set\".\n\n  -h, --help          show this help");
     } else if (!strcmp(cmd, "restore")) {
-        puts("gmk67ctl restore [--per-key]\n\n  Re-apply the last lighting state saved in\n  ~/.config/gmk67ctl/ to the keyboard.\n\n  --per-key           also restore per-key colors, applied last so the\n  keyboard ends up in per-key mode\n  -h, --help          show this help");
+        puts("gmk67ctl restore [--no-per-key]\n\n  Re-apply the last lighting state saved in\n  ~/.config/gmk67ctl/ to the keyboard, including per-key\n  colors (applied last, so the keyboard ends up in per-key mode\n  when per-key state is saved).\n\n  --no-per-key        restore the lighting only, skip per-key colors\n  -h, --help          show this help");
     }
 }
 
@@ -1158,7 +1158,8 @@ static int cmd_restore(int perkey)
     }
 
     if (!applied)
-        say("nothing to restore: no saved state in ~/.config/gmk67ctl/\n");
+        say("nothing to restore: no saved lighting state in "
+            "~/.config/gmk67ctl/\n");
     return 0;
 }
 
@@ -1320,10 +1321,10 @@ static void usage(void)
         "                                state)\n"
         "  full-reset                    same as `reset`, plus remove all\n"
         "                                saved state in ~/.config/gmk67ctl/\n"
-        "  restore [--per-key]           re-apply the last lighting state\n"
-        "                                saved in ~/.config/gmk67ctl/;\n"
-        "                                --per-key also restores per-key\n"
-        "                                colors\n"
+        "  restore [--no-per-key]        re-apply the last lighting state\n"
+        "                                saved in ~/.config/gmk67ctl/, including\n"
+        "                                per-key colors; --no-per-key skips the\n"
+        "                                per-key colors\n"
         "\n"
         "notes:\n"
         "  The keyboard cannot report its lighting state, so gmk67ctl\n"
@@ -1802,10 +1803,10 @@ int main(int argc, char **argv)
     }
 
     if (!strcmp(cmd, "restore")) {
-        int perkey = 0;
+        int perkey = 1;
         while (i < argc) {
-            if (!strcmp(argv[i], "--per-key"))
-                perkey = 1;
+            if (!strcmp(argv[i], "--no-per-key"))
+                perkey = 0;
             else {
                 fprintf(stderr, "bad restore option %s\n", argv[i]);
                 return 1;

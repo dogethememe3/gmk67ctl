@@ -157,10 +157,11 @@ status output (bare
 .B restore
 Re-apply the last lighting state saved in
 .I ~/.config/gmk67ctl/effect
-to the keyboard.
-.B \-\-per-key
-also restores per-key colors, applied last so the keyboard ends up in
-per-key custom mode. Does nothing (with a note) when no state is saved.
+to the keyboard, including per-key colors (applied last, so the keyboard
+ends up in per-key custom mode when per-key state is saved). Missing state
+is skipped with a note.
+.B \-\-no-per-key
+restore the lighting only, skip the per-key colors.
 .SH EXAMPLES
 .TP
 Lighting effect (breathing blue):

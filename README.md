@@ -33,8 +33,9 @@ gmk67ctl macro [-k|--key <key>] [-t|--text '<text>'] [-d|--delay <ms>] ... [-h]
 gmk67ctl reset [--per-key]              restore default keymap, macros and lighting;
                                         --per-key only clears the per-key colors
                                         (keyboard and saved state)
-gmk67ctl restore [--per-key]            re-apply last saved lighting state;
-                                        --per-key also restores per-key colors
+gmk67ctl restore [--no-per-key]         re-apply last saved lighting state,
+                                        including per-key colors;
+                                        --no-per-key skips the per-key colors
 gmk67ctl full-reset                     restore factory defaults and remove
                                         all saved state in ~/.config/gmk67ctl/
 ```
