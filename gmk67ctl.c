@@ -1329,9 +1329,13 @@ int main(int argc, char **argv)
         while (i < argc) {
             if (!strcmp(argv[i], "-e")) {
                 const char *v = opt_value(&i, argc, argv, "-e");
-                if (isdigit((unsigned char)v[0]))
+                if (isdigit((unsigned char)v[0])) {
                     effect = atoi(v);
-                else {
+                    if (effect < 0 || effect > 19) {
+                        fprintf(stderr, "effect id out of range (0-19)\n");
+                        return 1;
+                    }
+                } else {
                     const struct effect_def *e =
                         effect_by_name(v);
                     if (!e) {
@@ -1359,10 +1363,11 @@ int main(int argc, char **argv)
                 set_s = 1;
             } else if (!strcmp(argv[i], "-d")) {
                 direction = atoi(opt_value(&i, argc, argv, "-d"));
+                if (direction < 0 || direction > 3) {
+                    fprintf(stderr, "direction out of range (0-3)\n");
+                    return 1;
+                }
                 set_d = 1;
-            } else {
-                fprintf(stderr, "bad light option %s\n", argv[i]);
-                return 1;
             }
             i++;
         }
@@ -1622,11 +1627,14 @@ int main(int argc, char **argv)
                 fprintf(stderr, "-t must follow -k\n");
                 return 1;
             } else if (!strcmp(argv[i], "-d")) {
-                if (nslots)
-                    delays[nslots - 1] = atoi(opt_value(&i, argc, argv, "-d"));
-            } else {
-                fprintf(stderr, "bad macro option %s\n", argv[i]);
-                return 1;
+                if (nslots) {
+                    int d = atoi(opt_value(&i, argc, argv, "-d"));
+                    if (d < 0 || d > 65535) {
+                        fprintf(stderr, "delay out of range (0-65535)\n");
+                        return 1;
+                    }
+                    delays[nslots - 1] = d;
+                }
             }
             i++;
         }
