@@ -77,7 +77,7 @@ and
 .B \-\-help
 print the full option list.
 .TP
-.BI per-key " \-k " key "[|" key "...]" = R,G,B|#RRGGBB|name " ... [ \-\-all " R,G,B|#RRGGBB|name " ] [ \-\-brightness " 0\-16 ] [ \-h ]
+.BI per-key " \-k " key "[|" key "...]" = R,G,B|#RRGGBB|name " ... [ \-\-all " R,G,B|#RRGGBB|name " ] [ \-\-brightness " 0\-16 ] [ \-\-keep\-light ] [ \-h ]
 Set per-key colours and switch the keyboard into per-key mode.
 The key part of
 .B \-k
@@ -92,6 +92,9 @@ Colours take a preset name (see
 sets every key to one colour.
 .B \-\-brightness
 sets the per-key brightness (0 turns the key lights off).
+.B \-\-keep\-light
+keeps the last main light colour on keys that have no custom
+colour (factory white when no light state is saved).
 .B \-h
 and
 .B \-\-help

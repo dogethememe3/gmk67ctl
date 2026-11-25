@@ -74,6 +74,8 @@ complete -c gmk67ctl -n "__fish_seen_subcommand_from per-key" -f -r \
     -l all -d "Set every key to one colour" -a "(__gmk67ctl_names colors)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from per-key" -f -r \
     -l brightness -d "Brightness 0-16" -a "(seq 0 16)"
+complete -c gmk67ctl -n "__fish_seen_subcommand_from per-key" -f -r \
+    -l keep-light -d "Non-custom keys keep the last main light colour"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from per-key" -f \
     -s h -l help -d "Show per-key options"
 

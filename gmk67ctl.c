@@ -593,7 +593,7 @@ static void cmd_help(const char *cmd)
     } else if (!strcmp(cmd, "per-key")) {
         puts(
             "gmk67ctl per-key -k <key>[|<key>...]=R,G,B|#RRGGBB|name ... "
-            "[--all R,G,B|#RRGGBB|name] [--brightness <0-16>]\n"
+            "[--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [--keep-light]\n"
             "\n"
             "  -k <key>[|<key>...]=<colour>  set one or more keys (list "
             "separated by '|') to a colour;\n"
@@ -601,6 +601,9 @@ static void cmd_help(const char *cmd)
             "`colors`), #RRGGBB, or R,G,B\n"
             "  --all <colour>            set every key to a colour\n"
             "  --brightness <0-16>       per-key brightness\n"
+            "  --keep-light            keys without a custom colour keep the\n"
+            "                                last main light colour instead\n"
+            "                                of going dark\n"
             "  -h, --help                show this help\n"
             "\n"
             "  Sets per-key colours and switches to per-key mode.\n");
@@ -692,7 +695,8 @@ static int write_perkey_area(uint8_t area[576])
     return txn_end();
 }
 
-static int cmd_perkey(int colors[143][3], int have[143], int brightness)
+static int cmd_perkey(int colors[143][3], int have[143], int brightness,
+                      const int base_rgb[3])
 {
     uint8_t area[576] = { 0 };
     for (int i = 0; i < 143; i++)
@@ -706,7 +710,10 @@ static int cmd_perkey(int colors[143][3], int have[143], int brightness)
     if (write_perkey_area(area))
         return 1;
 
-    /* switch to per-key custom mode (0x80) */
+    /* switch to per-key custom mode (0x80). Bytes 1-3 of the effect page
+     * are the base colour shown by keys that have no custom colour: pass
+     * {0,0,0} to leave them dark, or the main light colour to keep it
+     * visible (--keep-light). */
     if (txn_begin())
         return 1;
     uint8_t hdr2[] = { 0x04, 0x13, 0, 0, 0, 0, 0, 0, 1 };
@@ -714,6 +721,9 @@ static int cmd_perkey(int colors[143][3], int have[143], int brightness)
         return 1;
     uint8_t page[RS] = { 0 };
     page[0] = 0x80;
+    page[1] = base_rgb[0];
+    page[2] = base_rgb[1];
+    page[3] = base_rgb[2];
     page[8] = 1;
     page[9] = brightness;
     page[10] = 0x0f;
@@ -1027,7 +1037,9 @@ static int cmd_restore(int perkey)
         int colors[143][3] = { 0 }, have[143] = { 0 }, pb = 15;
         int nkeys = load_perkey(colors, have, &pb);
         if (nkeys > 0) {
-            if (cmd_perkey(colors, have, pb))
+            /* the main light is restored separately above, so the base
+             * colour for non-custom keys stays dark */
+            if (cmd_perkey(colors, have, pb, (const int[3]){ 0, 0, 0 }))
                 return 1;
             say("restored per-key colours: %d key(s), brightness %d\n", nkeys, pb);
             applied = 1;
@@ -1167,8 +1179,9 @@ static void usage(void)
         "          any option omitted keeps the last value set by gmk67ctl\n"
         "          (factory defaults when none)\n"
         "\n"
-        "  per-key -k <key>[|<key>...]=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [-h]\n"
-        "          set per-key colours and switch to per-key mode\n"
+        "  per-key -k <key>[|<key>...]=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [--keep-light] [-h]\n"
+        "          set per-key colours and switch to per-key mode; --keep-light\n"
+        "          keeps the last main light colour on keys without a custom one\n"
         "\n"
         "  remap -l <top|fn> -k <key>=<target> ... [-h]\n"
         "          target: key name, media name, macro:<slot>, or none\n"
@@ -1364,6 +1377,7 @@ int main(int argc, char **argv)
     if (!strcmp(cmd, "per-key")) {
         int colors[143][3] = { 0 }, have[143] = { 0 };
         int brightness = 15;
+        int keep_light = 0;
         while (i < argc) {
             if (!strcmp(argv[i], "-k")) {
                 /* -k takes one or more key[|key...]=colour tokens, separated
@@ -1442,6 +1456,8 @@ int main(int argc, char **argv)
                 }
             } else if (!strcmp(argv[i], "--brightness"))
                 brightness = atoi(argv[++i]);
+            else if (!strcmp(argv[i], "--keep-light"))
+                keep_light = 1;
             else {
                 fprintf(stderr, "bad per-key option %s\n", argv[i]);
                 return 1;
@@ -1454,7 +1470,20 @@ int main(int argc, char **argv)
         }
         if (brightness < 0) brightness = 0;
         if (brightness > 16) brightness = 16;
-        if (cmd_perkey(colors, have, brightness))
+        /* base colour for keys with no custom colour: dark by default,
+         * or the last main light colour with --keep-light (factory
+         * white when no light state is saved) */
+        int base[3] = { 0, 0, 0 };
+        if (keep_light) {
+            int e, r[3], rand, b, s, d;
+            if (load_light_state(&e, r, &rand, &b, &s, &d) == 0) {
+                base[0] = r[0];
+                base[1] = r[1];
+                base[2] = r[2];
+            } else
+                base[0] = base[1] = base[2] = 255;
+        }
+        if (cmd_perkey(colors, have, brightness, base))
             return 1;
         save_perkey(colors, have, brightness);
         say("per-key: saved and switched to per-key mode\n");
