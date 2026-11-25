@@ -625,7 +625,9 @@ static void cmd_help(const char *cmd)
             "\n"
             "  Sets per-key colours and switches to per-key mode. Colours set\n"
             "  by earlier per-key runs are kept; only the keys named in this\n"
-            "  run change.\n");
+            "  run change. --base fills only keys without a custom entry, so\n"
+            "  earlier custom keys keep their colours; use --all or\n"
+            "  `reset --per-key` to clear them.\n");
     } else if (!strcmp(cmd, "remap")) {
         puts(
             "gmk67ctl remap -l <top|fn> -k <key>=<target> ...\n"

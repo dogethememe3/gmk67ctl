@@ -57,7 +57,9 @@ gmk67ctl full-reset                     restore factory defaults and remove
   Colours set by earlier `per-key` runs are kept; only the keys named in
   this run change. Keys without a custom colour are filled with the base
   colour (`--base`; default: the previously saved per-key base, else the
-  last main light colour, factory white if none is saved).
+  last main light colour, factory white if none is saved). `--base` only
+  affects keys without a custom entry — earlier custom keys keep their
+  colours; use `--all` or `reset --per-key` to clear them.
 - `remap`: `<target>` is a key name, a media name (`volup`, `mute`,
   `playpause`, ...), `macro:<slot>` or `none`. Writing a layer replaces the
   whole table — unlisted keys return to their default function.
