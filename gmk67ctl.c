@@ -614,9 +614,9 @@ static void cmd_help(const char *cmd)
             "  --all <colour>            set every key to a colour\n"
             "  --brightness <0-16>       per-key brightness (defaults to the\n"
             "                                last main light brightness)\n"
-            "  --keep-light            keys without a custom colour keep the\n"
-            "                                last main light colour instead\n"
-            "                                of going dark\n"
+            "  --keep-light              kept for compatibility; keys without a\n"
+            "                                custom colour are always filled\n"
+            "                                with the base colour\n"
             "  -h, --help                show this help\n"
             "\n"
             "  Sets per-key colours and switches to per-key mode.\n");
@@ -713,9 +713,8 @@ static int cmd_perkey(int colors[143][3], int have[143], int brightness,
 {
     uint8_t area[576] = { 0 };
     /* Custom mode (0x80) only lights keys that have an entry in the
-     * per-key area, so to keep the main light visible (--keep-light) fill
-     * every key with its colour first, then apply the custom keys on top.
-     * Without it only the custom keys are listed and the rest stay dark. */
+     * per-key area, so keep-light is always on: fill every key with the
+     * base colour first, then apply the custom keys on top. */
     if (keep_light)
         for (int i = 0; i < 143; i++) {
             area[i * 4] = (uint8_t)i;
@@ -1393,7 +1392,7 @@ int main(int argc, char **argv)
         int colors[143][3] = { 0 }, have[143] = { 0 };
         int brightness = 15;
         int have_bright = 0;
-        int keep_light = 0;
+        int base[3] = { 0, 0, 0 };
         while (i < argc) {
             if (!strcmp(argv[i], "-k")) {
                 /* -k takes one or more key[,key...]=colour tokens, separated
@@ -1475,8 +1474,9 @@ int main(int argc, char **argv)
             } else if (!strcmp(argv[i], "--brightness")) {
                 brightness = atoi(argv[++i]);
                 have_bright = 1;
-            } else if (!strcmp(argv[i], "--keep-light"))
-                keep_light = 1;
+            } else if (!strcmp(argv[i], "--keep-light")) {
+                /* kept for compatibility: keep-light is now always on */
+            }
             else {
                 fprintf(stderr, "bad per-key option %s\n", argv[i]);
                 return 1;
@@ -1496,13 +1496,11 @@ int main(int argc, char **argv)
         }
         if (brightness < 0) brightness = 0;
         if (brightness > 16) brightness = 16;
-        /* base colour for keys with no custom colour: dark by default,
-         * or the last main light colour with --keep-light (factory
-         * white when no light state is saved). With --keep-light every key
-         * is filled with this colour so the main light stays visible
-         * (custom mode only lights keys present in the per-key area). */
-        int base[3] = { 0, 0, 0 };
-        if (keep_light) {
+        /* keep-light is now always on: keys with no custom colour are
+         * filled with the base colour so the main light stays visible in
+         * per-key custom mode (which only lights keys present in the
+         * per-key area). */
+        {
             int e, r[3], rand, b, s, d;
             if (load_light_state(&e, r, &rand, &b, &s, &d) == 0) {
                 base[0] = r[0];
@@ -1511,9 +1509,9 @@ int main(int argc, char **argv)
             } else
                 base[0] = base[1] = base[2] = 255;
         }
-        if (cmd_perkey(colors, have, brightness, keep_light, base))
+        if (cmd_perkey(colors, have, brightness, 1, base))
             return 1;
-        save_perkey(colors, have, brightness, keep_light, base);
+        save_perkey(colors, have, brightness, 1, base);
         say("per-key: saved and switched to per-key mode\n");
         return 0;
     }
