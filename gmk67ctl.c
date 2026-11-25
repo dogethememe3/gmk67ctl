@@ -604,11 +604,11 @@ static void cmd_help(const char *cmd)
         puts("gmk67ctl info\n\n  Request a state read from the device (best effort).");
     } else if (!strcmp(cmd, "per-key")) {
         puts(
-            "gmk67ctl per-key -k <key>[|<key>...]=R,G,B|#RRGGBB|name ... "
+            "gmk67ctl per-key -k <key>[,|<key>...]=R,G,B|#RRGGBB|name ... "
             "[--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [--keep-light]\n"
             "\n"
-            "  -k <key>[|<key>...]=<colour>  set one or more keys (list "
-            "separated by '|') to a colour;\n"
+            "  -k <key>[,|<key>...]=<colour>  set one or more keys (list "
+            "separated by ',' and/or '|') to a colour;\n"
             "                                <colour>: preset name (see "
             "`colors`), #RRGGBB, or R,G,B\n"
             "  --all <colour>            set every key to a colour\n"
@@ -690,7 +690,7 @@ bad:
     return -1;
 }
 
-/* perkey: -k key[|key...]=R,G,B|#RRGGBB|name (repeatable),
+/* perkey: -k key[,|key...]=R,G,B|#RRGGBB|name (repeatable),
  * --all R,G,B|#RRGGBB|name, --brightness <0-16> */
 static int write_perkey_area(uint8_t area[576])
 {
@@ -1199,7 +1199,7 @@ static void usage(void)
         "          any option omitted keeps the last value set by gmk67ctl\n"
         "          (factory defaults when none)\n"
         "\n"
-        "  per-key -k <key>[|<key>...]=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [--keep-light] [-h]\n"
+        "  per-key -k <key>[,|<key>...]=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [--keep-light] [-h]\n"
         "          set per-key colours and switch to per-key mode; --keep-light\n"
         "          keeps the last main light colour on keys without a custom one\n"
         "\n"
@@ -1400,13 +1400,15 @@ int main(int argc, char **argv)
         int keep_light = 0;
         while (i < argc) {
             if (!strcmp(argv[i], "-k")) {
-                /* -k takes one or more key[|key...]=colour tokens, separated
-                 * by spaces and/or spread across several arguments:
+                /* -k takes one or more key[,|key...]=colour tokens,
+                 * separated by spaces and/or spread across several
+                 * arguments:
                  *     gmk67ctl per-key -k a=red b=blue
                  *     gmk67ctl per-key -k "a=red b=blue"
-                 * A key may be a '|'-separated list sharing one colour
-                 * (a|b=red). Space is the token separator because ',' and
-                 * '|' are already used inside a key/colour. */
+                 *     gmk67ctl per-key -k a,c=#ffffff enter=#cccccc
+                 * A key may be a ','- and/or '|'-separated list sharing one
+                 * colour (a,c=red, a|c=red, a,c|d=red). Space is the token
+                 * separator; ',' after '=' is a colour separator (R,G,B). */
                 i++;
                 int got = 0;
                 while (i < argc && argv[i][0] != '-') {
@@ -1420,7 +1422,7 @@ int main(int argc, char **argv)
                         if (!eq) {
                             fprintf(stderr,
                                     "per-key: '%s' needs "
-                                    "key[|key...]=R,G,B|#RRGGBB|name\n",
+                                    "key[,|key...]=R,G,B|#RRGGBB|name\n",
                                     tok);
                             return 1;
                         }
@@ -1428,13 +1430,18 @@ int main(int argc, char **argv)
                         int c[3];
                         if (parse_color(eq + 1, c))
                             return 1;
-                        /* the key part may be a '|'-separated list ('|' was
-                         * chosen because ',' is a colour separator) */
+                        /* the key part may be a list of keys separated by
+                         * ',' and/or '|' (e.g. a,c=red or a|c=red); the
+                         * colour part after '=' may still use ',' for R,G,B
+                         * because we split on the last '=' first */
                         char *start = tok;
                         while (start < eq) {
-                            char *bar = memchr(start, '|',
-                                              eq - start);
-                            char *end = bar ? bar : eq;
+                            char *comma = memchr(start, ',', eq - start);
+                            char *bar = memchr(start, '|', eq - start);
+                            char *sep =
+                                bar && comma ? (bar < comma ? bar : comma)
+                                              : (bar ? bar : comma);
+                            char *end = sep ? sep : eq;
                             char key[32];
                             if (end - start >= (int)sizeof key) {
                                 fprintf(stderr,
@@ -1451,9 +1458,9 @@ int main(int argc, char **argv)
                             }
                             memcpy(colors[idx], c, sizeof c);
                             have[idx] = 1;
-                            if (!bar)
+                            if (!sep)
                                 break;
-                            start = bar + 1;
+                            start = sep + 1;
                         }
                         got = 1;
                     }
@@ -1462,7 +1469,7 @@ int main(int argc, char **argv)
                 if (!got) {
                     fprintf(stderr,
                             "per-key: -k needs "
-                            "key[|key...]=R,G,B|#RRGGBB|name\n");
+                            "key[,|key...]=R,G,B|#RRGGBB|name\n");
                     return 1;
                 }
                 continue;
@@ -1485,7 +1492,7 @@ int main(int argc, char **argv)
             i++;
         }
         if (!any(have, 143)) {
-            fprintf(stderr, "per-key needs at least one -k key[|key...]=R,G,B|#RRGGBB|name or --all\n");
+            fprintf(stderr, "per-key needs at least one -k key[,|key...]=R,G,B|#RRGGBB|name or --all\n");
             return 1;
         }
         if (brightness < 0) brightness = 0;

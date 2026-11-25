@@ -77,13 +77,15 @@ and
 .B \-\-help
 print the full option list.
 .TP
-.BI per-key " \-k " key "[|" key "...]" = R,G,B|#RRGGBB|name " ... [ \-\-all " R,G,B|#RRGGBB|name " ] [ \-\-brightness " 0\-16 ] [ \-\-keep\-light ] [ \-h ]
+.BI per-key " \-k " key "[,|" key "...]" = R,G,B|#RRGGBB|name " ... [ \-\-all " R,G,B|#RRGGBB|name " ] [ \-\-brightness " 0\-16 ] [ \-\-keep\-light ] [ \-h ]
 Set per-key colours and switch the keyboard into per-key mode.
 The key part of
 .B \-k
 can be a list of keys separated by
+.B ,
+and/or
 .B |
-(quote it in the shell), all given the same colour.
+(quote it in the shell if it contains a pipe), all given the same colour.
 Colours take a preset name (see
 .BR colors )
 , a hex value #RRGGBB, or an explicit
