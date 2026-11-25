@@ -424,14 +424,6 @@ static const struct usage_def USAGES[] = {
 };
 static const int NUSAGES = sizeof USAGES / sizeof USAGES[0];
 
-static int any(const int a[], int n)
-{
-    for (int i = 0; i < n; i++)
-        if (a[i])
-            return 1;
-    return 0;
-}
-
 static int key_index(const char *name)
 {
     for (int i = 0; i < NKEYS; i++)
@@ -613,13 +605,16 @@ static void cmd_help(const char *cmd)
             "`colors`), #RRGGBB, or R,G,B\n"
             "  --all <colour>            set every key to a colour\n"
             "  --brightness <0-16>       per-key brightness (defaults to the\n"
-            "                                last main light brightness)\n"
+            "                                previous per-key brightness, else\n"
+            "                                the last main light brightness)\n"
             "  --keep-light              kept for compatibility; keys without a\n"
             "                                custom colour are always filled\n"
             "                                with the base colour\n"
             "  -h, --help                show this help\n"
             "\n"
-            "  Sets per-key colours and switches to per-key mode.\n");
+            "  Sets per-key colours and switches to per-key mode. Colours set\n"
+            "  by earlier per-key runs are kept; only the keys named in this\n"
+            "  run change.\n");
     } else if (!strcmp(cmd, "remap")) {
         puts(
             "gmk67ctl remap -l <top|fn> -k <key>=<target> ...\n"
@@ -1393,6 +1388,14 @@ int main(int argc, char **argv)
         int brightness = 15;
         int have_bright = 0;
         int base[3] = { 0, 0, 0 };
+        int new_keys = 0;
+        /* Start from the previously saved per-key state so a new run keeps
+         * the colours set by earlier per-key runs; new -k/--all keys
+         * overwrite them. */
+        int prev_n = 0, prev_bright = 15, prev_kl = 0;
+        int prev_base[3] = { 0 };
+        prev_n = load_perkey(colors, have, &prev_bright, &prev_kl,
+                             prev_base);
         while (i < argc) {
             if (!strcmp(argv[i], "-k")) {
                 /* -k takes one or more key[,key...]=colour tokens, separated
@@ -1448,6 +1451,7 @@ int main(int argc, char **argv)
                             }
                             memcpy(colors[idx], c, sizeof c);
                             have[idx] = 1;
+                            new_keys++;
                             if (!sep)
                                 break;
                             start = sep + 1;
@@ -1471,6 +1475,7 @@ int main(int argc, char **argv)
                     memcpy(colors[KEYS[k].idx], c, sizeof c);
                     have[KEYS[k].idx] = 1;
                 }
+                new_keys = 1;
             } else if (!strcmp(argv[i], "--brightness")) {
                 brightness = atoi(argv[++i]);
                 have_bright = 1;
@@ -1483,30 +1488,37 @@ int main(int argc, char **argv)
             }
             i++;
         }
-        if (!any(have, 143)) {
+        if (!new_keys) {
             fprintf(stderr, "per-key needs at least one -k key[,key...]=R,G,B|#RRGGBB|name or --all\n");
             return 1;
         }
-        /* Without an explicit --brightness, keep the last main-light
-         * brightness so per-key does not reset it to the default. */
+        /* Without an explicit --brightness, keep the previous per-key
+         * brightness so a new run does not reset it; else fall back to the
+         * last main-light brightness. */
         if (!have_bright) {
-            int e, r[3], rand, b, s, d;
-            if (load_light_state(&e, r, &rand, &b, &s, &d) == 0)
-                brightness = b;
+            if (prev_n > 0)
+                brightness = prev_bright;
+            else {
+                int e, r[3], rand, b, s, d;
+                if (load_light_state(&e, r, &rand, &b, &s, &d) == 0)
+                    brightness = b;
+            }
         }
         if (brightness < 0) brightness = 0;
         if (brightness > 16) brightness = 16;
-        /* keep-light is now always on: keys with no custom colour are
-         * filled with the base colour so the main light stays visible in
-         * per-key custom mode (which only lights keys present in the
-         * per-key area). */
-        {
+        /* keep-light is always on: keys with no custom colour are filled
+         * with the base colour so the main light stays visible in per-key
+         * custom mode (which only lights keys present in the per-key
+         * area). A new run keeps the previously saved per-key base so it
+         * stays consistent; else fall back to the last main light colour
+         * (factory white when no light state is saved). */
+        if (prev_kl)
+            memcpy(base, prev_base, sizeof prev_base);
+        else {
             int e, r[3], rand, b, s, d;
-            if (load_light_state(&e, r, &rand, &b, &s, &d) == 0) {
-                base[0] = r[0];
-                base[1] = r[1];
-                base[2] = r[2];
-            } else
+            if (load_light_state(&e, r, &rand, &b, &s, &d) == 0)
+                memcpy(base, r, sizeof r);
+            else
                 base[0] = base[1] = base[2] = 255;
         }
         if (cmd_perkey(colors, have, brightness, 1, base))
