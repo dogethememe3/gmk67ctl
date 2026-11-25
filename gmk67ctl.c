@@ -1106,8 +1106,17 @@ static int cmd_info(void)
     return 0;
 }
 
-static void cmd_status(const char *dev)
+static int cmd_status(const char *dev)
 {
+    if (dev) {
+        /* a forced device must be openable, like every other command */
+        int f = open(dev, O_RDWR);
+        if (f < 0) {
+            fprintf(stderr, "cannot open %s: %s\n", dev, strerror(errno));
+            return 1;
+        }
+        close(f);
+    }
     say("note: the values below are the last ones gmk67ctl applied; the "
         "keyboard cannot report its own state\n");
     for_each_hidraw(cb_hidraw);
@@ -1168,7 +1177,7 @@ static void cmd_status(const char *dev)
     } else {
         say("per-key: none set\n");
     }
-
+    return 0;
 }
 
 /* ---------------- main ---------------- */
@@ -1272,10 +1281,8 @@ int main(int argc, char **argv)
         } else
             break;
     }
-    if (i >= argc) {
-        cmd_status(dev); /* no command: show status */
-        return 0;
-    }
+    if (i >= argc)
+        return cmd_status(dev); /* no command: show status */
     const char *cmd = argv[i++];
 
     if (!is_command(cmd)) {
