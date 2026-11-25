@@ -612,7 +612,8 @@ static void cmd_help(const char *cmd)
             "                                <colour>: preset name (see "
             "`colors`), #RRGGBB, or R,G,B\n"
             "  --all <colour>            set every key to a colour\n"
-            "  --brightness <0-16>       per-key brightness\n"
+            "  --brightness <0-16>       per-key brightness (defaults to the\n"
+            "                                last main light brightness)\n"
             "  --keep-light            keys without a custom colour keep the\n"
             "                                last main light colour instead\n"
             "                                of going dark\n"
@@ -1397,6 +1398,7 @@ int main(int argc, char **argv)
     if (!strcmp(cmd, "per-key")) {
         int colors[143][3] = { 0 }, have[143] = { 0 };
         int brightness = 15;
+        int have_bright = 0;
         int keep_light = 0;
         while (i < argc) {
             if (!strcmp(argv[i], "-k")) {
@@ -1476,9 +1478,10 @@ int main(int argc, char **argv)
                     memcpy(colors[KEYS[k].idx], c, sizeof c);
                     have[KEYS[k].idx] = 1;
                 }
-            } else if (!strcmp(argv[i], "--brightness"))
+            } else if (!strcmp(argv[i], "--brightness")) {
                 brightness = atoi(argv[++i]);
-            else if (!strcmp(argv[i], "--keep-light"))
+                have_bright = 1;
+            } else if (!strcmp(argv[i], "--keep-light"))
                 keep_light = 1;
             else {
                 fprintf(stderr, "bad per-key option %s\n", argv[i]);
@@ -1489,6 +1492,13 @@ int main(int argc, char **argv)
         if (!any(have, 143)) {
             fprintf(stderr, "per-key needs at least one -k key[,key...]=R,G,B|#RRGGBB|name or --all\n");
             return 1;
+        }
+        /* Without an explicit --brightness, keep the last main-light
+         * brightness so per-key does not reset it to the default. */
+        if (!have_bright) {
+            int e, r[3], rand, b, s, d;
+            if (load_light_state(&e, r, &rand, &b, &s, &d) == 0)
+                brightness = b;
         }
         if (brightness < 0) brightness = 0;
         if (brightness > 16) brightness = 16;

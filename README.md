@@ -52,7 +52,8 @@ gmk67ctl full-reset                     restore factory defaults and remove
   colour — e.g. `a,c=red`) and `--all` a preset name, `#RRGGBB`, or
   `R,G,B`; saves per-key
   colours, sets the per-key brightness (`--brightness 0` turns the key
-  lights off) and switches the keyboard into per-key mode (effect `0x80`).
+  lights off; omitted, it keeps the last main light brightness) and
+  switches the keyboard into per-key mode (effect `0x80`).
   Keys without a custom colour go dark unless `--keep-light` is given, in
   which case they keep the last main light colour (factory white if none
   is saved).
