@@ -7,7 +7,7 @@ _gmk67ctl_list() {
     a=(${(f)"$(gmk67ctl "$1" 2>/dev/null | awk '{print $1}')"})
     if (( ! ${#a} )); then
         case $1 in
-        effects) a=(static single-on single-off glittering falling colourful \
+        effects) a=(static single-on single-off glittering falling colorful \
                     breath spectrum outward scrolling rolling rotating explode \
                     launch ripples flowing pulsating tilt shuttle off) ;;
         colors)  a=(red orange yellow green cyan blue indigo purple magenta \
@@ -34,7 +34,7 @@ _gmk67ctl_colors() {
     for name in $a
         out+=("$name:${hex[$name]}")
     end
-    _values 'colour' $out
+    _values 'color' $out
 }
 _gmk67ctl_keys()    { _values 'key'    $(_gmk67ctl_list keys) }
 _gmk67ctl_num16()   { _values 'value' {0..16} }
@@ -43,6 +43,7 @@ _gmk67ctl_num4()    { _values 'value' {0..3} }
 _gmk67ctl() {
     _arguments -C \
         '-d[open this device]:device:_files -g /dev/hidraw*' \
+        '--device[open this device]:device:_files -g /dev/hidraw*' \
         '-q[suppress informational output]' \
         '--quiet[suppress informational output]' \
         '-h[show usage]' \
@@ -56,10 +57,10 @@ _gmk67ctl() {
             'list:List detected devices' \
             'keys:List key names and light indices' \
             'effects:List lighting effect names/ids' \
-            'colors:List preset colour names' \
+            'colors:List preset color names' \
             'info:Request a state read' \
             'light:Set lighting effect' \
-            'per-key:Set per-key colours' \
+            'per-key:Set per-key colors' \
             'remap:Remap keys' \
             'macro:Write text macros' \
             'reset:Restore defaults, clear macros' \
@@ -73,11 +74,17 @@ _gmk67ctl() {
         light)
             _arguments \
                 '-e[effect]: :_gmk67ctl_effects' \
-                '-c[colour (name, #RRGGBB, or R,G,B)]: :_gmk67ctl_colors' \
-                '-r[random/rainbow colour]' \
+                '--effect[effect]: :_gmk67ctl_effects' \
+                '-c[color (name, #RRGGBB, or R,G,B)]: :_gmk67ctl_colors' \
+                '--color[color (name, #RRGGBB, or R,G,B)]: :_gmk67ctl_colors' \
+                '-r[random/rainbow color]' \
+                '--random[random/rainbow color]' \
                 '-b[brightness 0-16]: :_gmk67ctl_num16' \
+                '--brightness[brightness 0-16]: :_gmk67ctl_num16' \
                 '-s[speed 0-16]: :_gmk67ctl_num16' \
+                '--speed[speed 0-16]: :_gmk67ctl_num16' \
                 '-d[direction 0-3]: :_gmk67ctl_num4' \
+                '--direction[direction 0-3]: :_gmk67ctl_num4' \
                 '-h[show light options]' \
                 '--help[show light options]' \
                 '-q[suppress informational output]' \
@@ -86,9 +93,11 @@ _gmk67ctl() {
         per-key)
             _arguments \
                 '-k[key[,key...]=R,G,B|#RRGGBB|name]: :_gmk67ctl_keys' \
-                '--all[set every key to one colour]: :_gmk67ctl_colors' \
+                '--key[key[,key...]=R,G,B|#RRGGBB|name]: :_gmk67ctl_keys' \
+                '--all[set every key to one color]: :_gmk67ctl_colors' \
+                '-b[brightness 0-16]: :_gmk67ctl_num16' \
                 '--brightness[brightness 0-16]: :_gmk67ctl_num16' \
-                '--base[colour the non-custom keys are filled with]: :_gmk67ctl_colors' \
+                '--base[color the non-custom keys are filled with]: :_gmk67ctl_colors' \
                 '-h[show per-key options]' \
                 '--help[show per-key options]' \
                 '-q[suppress informational output]' \
@@ -97,7 +106,9 @@ _gmk67ctl() {
         remap)
             _arguments \
                 '-l[layer]: :-(top fn)' \
+                '--layer[layer]: :-(top fn)' \
                 '-k[key=target]: :_gmk67ctl_keys' \
+                '--key[key=target]: :_gmk67ctl_keys' \
                 '-h[show remap options]' \
                 '--help[show remap options]' \
                 '-q[suppress informational output]' \
@@ -106,8 +117,11 @@ _gmk67ctl() {
         macro)
             _arguments \
                 '-k[key]: :_gmk67ctl_keys' \
+                '--key[key]: :_gmk67ctl_keys' \
                 '-t[macro text]' \
+                '--text[macro text]' \
                 '-d[delay in ms]' \
+                '--delay[delay in ms]' \
                 '-h[show macro options]' \
                 '--help[show macro options]' \
                 '-q[suppress informational output]' \
@@ -115,7 +129,7 @@ _gmk67ctl() {
             ;;
         reset)
             _arguments \
-                '--per-key[clear per-key colours (keyboard and saved state)]' \
+                '--per-key[clear per-key colors (keyboard and saved state)]' \
                 '-h[show reset options]' \
                 '--help[show reset options]' \
                 '-q[suppress informational output]' \
@@ -123,7 +137,7 @@ _gmk67ctl() {
             ;;
         restore)
             _arguments \
-                '--per-key[also restore per-key colours]' \
+                '--per-key[also restore per-key colors]' \
                 '-h[show restore options]' \
                 '--help[show restore options]' \
                 '-q[suppress informational output]' \

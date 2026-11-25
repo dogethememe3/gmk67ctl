@@ -14,7 +14,7 @@ function __gmk67ctl_names
     switch $argv[1]
         case effects
             printf '%s\n' static single-on single-off glittering falling \
-                colourful breath spectrum outward scrolling rolling \
+                colorful breath spectrum outward scrolling rolling \
                 rotating explode launch ripples flowing pulsating tilt \
                 shuttle off
         case keys
@@ -25,7 +25,7 @@ function __gmk67ctl_names
     end
 end
 
-# Preset colour names with the vendor hex value (Zuoya theme palette) as a
+# Preset color names with the vendor hex value (Zuoya theme palette) as a
 # description: prints "name<TAB>hex" so fish shows the hex next to each name.
 function __gmk67ctl_colors
     set -l names
@@ -74,10 +74,10 @@ end
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a list   -d "List detected devices"
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a keys   -d "List key names and light indices"
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a effects -d "List lighting effect names/ids"
-complete -c gmk67ctl -n "__fish_use_subcommand" -f -a colors -d "List preset colour names"
+complete -c gmk67ctl -n "__fish_use_subcommand" -f -a colors -d "List preset color names"
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a info   -d "Request a state read"
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a light  -d "Set lighting effect"
-complete -c gmk67ctl -n "__fish_use_subcommand" -f -a per-key -d "Set per-key colours"
+complete -c gmk67ctl -n "__fish_use_subcommand" -f -a per-key -d "Set per-key colors"
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a remap  -d "Remap keys"
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a macro  -d "Write text macros"
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a reset  -d "Restore defaults, clear macros"
@@ -93,59 +93,59 @@ complete -c gmk67ctl -f -s h -l help   -d "Show usage"
 # -r (require-parameter) on every value-taking option: fish only completes the
 # spaced form "-e <TAB>" when the option requires a parameter.
 complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
-    -s e -d "Effect" -a "(__gmk67ctl_names effects)"
+    -s e -l effect -d "Effect" -a "(__gmk67ctl_names effects)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
-    -s c -d "Colour (name, #RRGGBB, or R,G,B)" -a "(__gmk67ctl_colors)"
+    -s c -l color -d "Color (name, #RRGGBB, or R,G,B)" -a "(__gmk67ctl_colors)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f \
-    -s r -d "Random/rainbow colour"
+    -s r -l random -d "Random/rainbow color"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
-    -s b -d "Brightness 0-16" -a "(seq 0 16)"
+    -s b -l brightness -d "Brightness 0-16" -a "(seq 0 16)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
-    -s s -d "Speed 0-16" -a "(seq 0 16)"
+    -s s -l speed -d "Speed 0-16" -a "(seq 0 16)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
-    -s d -d "Direction 0-3" -a "(seq 0 3)"
+    -s d -l direction -d "Direction 0-3" -a "(seq 0 3)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f \
     -s h -l help -d "Show light options"
 
 # per-key
 complete -c gmk67ctl -n "__fish_seen_subcommand_from per-key" -f -r \
-    -s k -d "key[,key...]=R,G,B|#RRGGBB|name" -a "(__gmk67ctl_names keys)"
+    -s k -l key -d "key[,key...]=R,G,B|#RRGGBB|name" -a "(__gmk67ctl_names keys)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from per-key" -f -r \
-    -l all -d "Set every key to one colour" -a "(__gmk67ctl_colors)"
+    -l all -d "Set every key to one color" -a "(__gmk67ctl_colors)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from per-key" -f -r \
-    -l brightness -d "Brightness 0-16" -a "(seq 0 16)"
+    -s b -l brightness -d "Brightness 0-16" -a "(seq 0 16)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from per-key" -f -r \
-    -l base -d "Colour the non-custom keys are filled with" \
+    -l base -d "Color the non-custom keys are filled with" \
     -a "(__gmk67ctl_colors)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from per-key" -f \
     -s h -l help -d "Show per-key options"
 
 # remap
-complete -c gmk67ctl -n "__fish_seen_subcommand_from remap" -f -r -s l -d "Layer" -a top
-complete -c gmk67ctl -n "__fish_seen_subcommand_from remap" -f -r -s l -d "Layer" -a fn
+complete -c gmk67ctl -n "__fish_seen_subcommand_from remap" -f -r -s l -l layer -d "Layer" -a top
+complete -c gmk67ctl -n "__fish_seen_subcommand_from remap" -f -r -s l -l layer -d "Layer" -a fn
 complete -c gmk67ctl -n "__fish_seen_subcommand_from remap" -f -r \
-    -s k -d "key=target" -a "(__gmk67ctl_names keys)"
+    -s k -l key -d "key=target" -a "(__gmk67ctl_names keys)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from remap" -f \
     -s h -l help -d "Show remap options"
 
 # macro
 complete -c gmk67ctl -n "__fish_seen_subcommand_from macro" -f -r \
-    -s k -d "Key" -a "(__gmk67ctl_names keys)"
+    -s k -l key -d "Key" -a "(__gmk67ctl_names keys)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from macro" -f -r \
-    -s t -d "Macro text"
+    -s t -l text -d "Macro text"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from macro" -f -r \
-    -s d -d "Delay in ms"
+    -s d -l delay -d "Delay in ms"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from macro" -f \
     -s h -l help -d "Show macro options"
 
 # reset
 complete -c gmk67ctl -n "__fish_seen_subcommand_from reset" -f \
-    -l per-key -d "Clear per-key colours (keyboard and saved state)"
+    -l per-key -d "Clear per-key colors (keyboard and saved state)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from reset" -f \
     -s h -l help -d "Show reset options"
 
 # restore
 complete -c gmk67ctl -n "__fish_seen_subcommand_from restore" -f \
-    -l per-key -d "Also restore per-key colours"
+    -l per-key -d "Also restore per-key colors"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from restore" -f \
     -s h -l help -d "Show restore options"

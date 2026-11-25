@@ -10,7 +10,7 @@ _gmk67ctl() {
     cmdidx=-1
     for (( i = 1; i < COMP_CWORD; i++ )); do
         case "${COMP_WORDS[i]}" in
-        -d) (( i++ )) ;;        # skip the device value too
+        -d|--device) (( i++ )) ;;        # skip the device value too
         -q|--quiet) ;;
         -*) ;;
         *) cmdidx=$i; break ;;
@@ -20,13 +20,13 @@ _gmk67ctl() {
     # Completing the subcommand itself (or nothing typed yet): offer
     # command names + global flags.
     if (( cmdidx == -1 || cmdidx == COMP_CWORD )); then
-        if [[ "$prev" == "-d" ]]; then
+        if [[ "$prev" == "-d" || "$prev" == "--device" ]]; then
             COMPREPLY=( $(compgen -f /dev/hidraw* -- "$cur") )
             return 0
         fi
         COMPREPLY=( $(compgen -W \
             "list keys effects colors info light per-key remap macro reset full-reset restore \
-            -d -q --quiet -h --help" -- "$cur") )
+            -d --device -q --quiet -h --help" -- "$cur") )
         return 0
     fi
 
@@ -34,34 +34,34 @@ _gmk67ctl() {
     case "$cmd" in
     light)
         case "$prev" in
-        -e)
+        -e|--effect)
             COMPREPLY=( $(compgen -W "$(_gmk67ctl_names effects \
-                'static single-on single-off glittering falling colourful \
+                'static single-on single-off glittering falling colorful \
                  breath spectrum outward scrolling rolling rotating explode \
                  launch ripples flowing pulsating tilt shuttle off')" \
                 -- "$cur") )
             return 0 ;;
-        -c)
+        -c|--color)
             COMPREPLY=( $(compgen -W "$(_gmk67ctl_names colors \
                 'red orange yellow green cyan blue indigo purple magenta \
                  pink white black')" -- "$cur") )
             return 0 ;;
-        -b|-s)
+        -b|--brightness|-s|--speed)
             COMPREPLY=( $(compgen -W "0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16" \
                 -- "$cur") )
             return 0 ;;
-        -d)
+        -d|--direction)
             COMPREPLY=( $(compgen -W "0 1 2 3" -- "$cur") )
             return 0 ;;
         esac
-        COMPREPLY=( $(compgen -W "-e -c -r -b -s -d -h --help -q --quiet" -- "$cur") )
+        COMPREPLY=( $(compgen -W "-e --effect -c --color -r --random -b --brightness -s --speed -d --direction -h --help -q --quiet" -- "$cur") )
         return 0 ;;
     per-key)
         case "$prev" in
-        -k)
+        -k|--key)
             COMPREPLY=( $(compgen -W "$(_gmk67ctl_names keys '')" -- "$cur") )
             return 0 ;;
-        --brightness)
+        -b|--brightness)
             COMPREPLY=( $(compgen -W "0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16" \
                 -- "$cur") )
             return 0 ;;
@@ -69,29 +69,31 @@ _gmk67ctl() {
             COMPREPLY=( $(compgen -W "$(_gmk67ctl_names colors '')" -- "$cur") )
             return 0 ;;
         esac
-        COMPREPLY=( $(compgen -W "-k --all --brightness --base -h --help -q --quiet" -- "$cur") )
+        COMPREPLY=( $(compgen -W "-k --key --all -b --brightness --base -h --help -q --quiet" -- "$cur") )
         return 0 ;;
     remap)
         case "$prev" in
-        -l)
+        -l|--layer)
             COMPREPLY=( $(compgen -W "top fn" -- "$cur") )
             return 0 ;;
-        -k)
+        -k|--key)
             COMPREPLY=( $(compgen -W "$(_gmk67ctl_names keys '')" -- "$cur") )
             return 0 ;;
         esac
-        COMPREPLY=( $(compgen -W "-l -k -h --help -q --quiet" -- "$cur") )
+        COMPREPLY=( $(compgen -W "-l --layer -k --key -h --help -q --quiet" -- "$cur") )
         return 0 ;;
     macro)
         case "$prev" in
-        -k)
+        -k|--key)
             COMPREPLY=( $(compgen -W "$(_gmk67ctl_names keys '')" -- "$cur") )
             return 0 ;;
-        -d)
+        -t|--text)
+            return 0 ;;
+        -d|--delay)
             COMPREPLY=( $(compgen -W "0 10 20 50 100 200 500 1000" -- "$cur") )
             return 0 ;;
         esac
-        COMPREPLY=( $(compgen -W "-k -t -d -h --help -q --quiet" -- "$cur") )
+        COMPREPLY=( $(compgen -W "-k --key -t --text -d --delay -h --help -q --quiet" -- "$cur") )
         return 0 ;;
     reset)
         COMPREPLY=( $(compgen -W "--per-key -h --help -q --quiet" -- "$cur") )

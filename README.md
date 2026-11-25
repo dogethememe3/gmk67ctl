@@ -23,18 +23,18 @@ gmk67ctl                               show device and previously set options
 gmk67ctl list                          list detected devices
 gmk67ctl keys                          list key names and light indices
 gmk67ctl effects                       list lighting effect names/ids
-gmk67ctl colors                        list preset colour names
+gmk67ctl colors                        list preset color names
 gmk67ctl info                          request a state read (best effort)
 
-gmk67ctl light [-e <effect>] [-c R,G,B|#RRGGBB|name] [-r] [-b <0-16>] [-s <0-16>] [-d <0-3>] [-h]
-gmk67ctl per-key -k <key>[,<key>...]=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [--base <colour>] [-h]
-gmk67ctl remap -l <top|fn> -k <key>=<target> ... [-h]
-gmk67ctl macro -k <key> -t '<text>' [-d <ms>] ... [-h]
+gmk67ctl light [-e|--effect <effect>] [-c|--color R,G,B|#RRGGBB|name] [-r|--random] [-b|--brightness <0-16>] [-s|--speed <0-16>] [-d|--direction <0-3>] [-h]
+gmk67ctl per-key [-k|--key <key>[,<key>...]=R,G,B|#RRGGBB|name] ... [--all R,G,B|#RRGGBB|name] [-b|--brightness <0-16>] [--base <color>] [-h]
+gmk67ctl remap [-l|--layer <top|fn>] [-k|--key <key>=<target>] ... [-h]
+gmk67ctl macro [-k|--key <key>] [-t|--text '<text>'] [-d|--delay <ms>] ... [-h]
 gmk67ctl reset [--per-key]              restore default keymap, macros and lighting;
-                                        --per-key only clears the per-key colours
+                                        --per-key only clears the per-key colors
                                         (keyboard and saved state)
 gmk67ctl restore [--per-key]            re-apply last saved lighting state;
-                                        --per-key also restores per-key colours
+                                        --per-key also restores per-key colors
 gmk67ctl full-reset                     restore factory defaults and remove
                                         all saved state in ~/.config/gmk67ctl/
 ```
@@ -43,23 +43,23 @@ gmk67ctl full-reset                     restore factory defaults and remove
   (`-e off` turns the backlight off); `-c` takes a preset name (`red`,
   `blue`, `white`, ... — see `gmk67ctl colors`), a hex value like
   `#ff8000`, or an explicit `R,G,B`;
-  `-r` = random/rainbow colour; `-b 0` turns the light off, `-s 0` freezes
+  `-r` = random/rainbow color; `-b 0` turns the light off, `-s 0` freezes
   the animation in place. Every option is optional: any omitted value keeps
   the last value set by gmk67ctl (factory defaults when nothing was set),
   so `light -b 10` only changes the brightness. `light -h` prints all
   options.
 - `per-key`: `-k` takes `<key>[,<key>...]` (a `,`-separated list sharing one
-  colour — e.g. `a,c=red`) and `--all` a preset name, `#RRGGBB`, or
-  `R,G,B`; saves per-key colours, sets the per-key brightness
+  color — e.g. `a,c=red`) and `--all` a preset name, `#RRGGBB`, or
+  `R,G,B`; saves per-key colors, sets the per-key brightness
   (`--brightness 0` turns the key lights off; omitted, it keeps the
   previous per-key brightness, else the last main light brightness) and
   switches the keyboard into per-key mode (effect `0x80`).
-  Colours set by earlier `per-key` runs are kept; only the keys named in
-  this run change. Keys without a custom colour are filled with the base
-  colour (`--base`; default: the previously saved per-key base, else the
-  last main light colour, factory white if none is saved). `--base` only
+  Colors set by earlier `per-key` runs are kept; only the keys named in
+  this run change. Keys without a custom color are filled with the base
+  color (`--base`; default: the previously saved per-key base, else the
+  last main light color, factory white if none is saved). `--base` only
   affects keys without a custom entry — earlier custom keys keep their
-  colours; use `--all` or `reset --per-key` to clear them.
+  colors; use `--all` or `reset --per-key` to clear them.
 - `remap`: `<target>` is a key name, a media name (`volup`, `mute`,
   `playpause`, ...), `macro:<slot>` or `none`. Writing a layer replaces the
   whole table — unlisted keys return to their default function.
@@ -68,7 +68,7 @@ gmk67ctl full-reset                     restore factory defaults and remove
 - `full-reset`: same as `reset`, but also removes all saved state in
   ~/.config/gmk67ctl/ (state files and their directory), so the status
   output goes back to "none set".
-- `-d /dev/hidrawN`: open a specific device instead of auto-detect.
+- `-d /dev/hidrawN` / `--device`: open a specific device instead of auto-detect.
 - `-h` / `--help`: show usage (before the command name).
 - `-q` / `--quiet`: suppress informational output (summaries, progress,
   lists); errors and warnings are still printed. Accepted anywhere on the
@@ -79,15 +79,15 @@ gmk67ctl full-reset                     restore factory defaults and remove
 ```
 # lighting
 gmk67ctl light -e spectrum -c blue     # blue spectrum
-gmk67ctl light -c #ff8000              # change only the colour
+gmk67ctl light -c #ff8000              # change only the color
 gmk67ctl light -e breath -b 10 -s 5    # breath, dimmer, faster
-gmk67ctl light -r                      # random/rainbow colour
+gmk67ctl light -r                      # random/rainbow color
 gmk67ctl light -e off                  # backlight off
 gmk67ctl light -b 0                    # also off (brightness 0)
 
-# per-key colours
+# per-key colors
 gmk67ctl per-key -k a=red               # one key
-gmk67ctl per-key -k a,s,d,f=blue        # several keys, one colour
+gmk67ctl per-key -k a,s,d,f=blue        # several keys, one color
 gmk67ctl per-key -k caps=white -k enter=green
 gmk67ctl per-key --all 20,20,20 --brightness 8   # dim every key
 gmk67ctl per-key -k a=red --base blue      # rest filled with blue
@@ -142,8 +142,8 @@ $(PREFIX)/share/fish/vendor_completions.d/gmk67ctl.fish
 ```
 
 They complete subcommands, flags and their values — effect names, key
-names, preset colours, brightness/speed ranges and `/dev/hidraw*`
-devices. Effect, key and colour candidates are read live from the binary
+names, preset colors, brightness/speed ranges and `/dev/hidraw*`
+devices. Effect, key and color candidates are read live from the binary
 (`gmk67ctl effects`, `keys`, `colors`), so they always match what the
 tool accepts. No manual sourcing is needed; the shells pick the files up
 automatically on the next login (bash requires the `bash-completion`
@@ -183,7 +183,7 @@ then re-login). Without the rule, run the tool with `sudo`.
   such setting either.
 - Writing a keymap layer or the macro area replaces the whole table/area.
 - **Verified on stock firmware HFD801 V1.00:** lighting effects, per-key
-  colours and key→key remapping all work. Media-key entries and macro
+  colors and key→key remapping all work. Media-key entries and macro
   bindings are accepted by the device (writes succeed) but the firmware
   ignores them on both layers — the tool prints a note when you write them.
 - In Windows mode, `Fn+1..12` emits media events (screen brightness,
