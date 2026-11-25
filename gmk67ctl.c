@@ -1366,42 +1366,72 @@ int main(int argc, char **argv)
         int brightness = 15;
         while (i < argc) {
             if (!strcmp(argv[i], "-k")) {
-                const char *v = argv[++i];
-                /* split on the LAST '=': the key name itself may be '=' */
-                const char *eq = strrchr(v, '=');
-                if (!eq) {
+                /* -k takes one or more key[|key...]=colour tokens, separated
+                 * by spaces and/or spread across several arguments:
+                 *     gmk67ctl per-key -k a=red b=blue
+                 *     gmk67ctl per-key -k "a=red b=blue"
+                 * A key may be a '|'-separated list sharing one colour
+                 * (a|b=red). Space is the token separator because ',' and
+                 * '|' are already used inside a key/colour. */
+                i++;
+                int got = 0;
+                while (i < argc && argv[i][0] != '-') {
+                    char buf[1024];
+                    snprintf(buf, sizeof buf, "%s", argv[i]);
+                    char *save = NULL;
+                    for (char *tok = strtok_r(buf, " \t", &save); tok;
+                         tok = strtok_r(NULL, " \t", &save)) {
+                        /* split on the LAST '=': the key part comes first */
+                        char *eq = strrchr(tok, '=');
+                        if (!eq) {
+                            fprintf(stderr,
+                                    "per-key: '%s' needs "
+                                    "key[|key...]=R,G,B|#RRGGBB|name\n",
+                                    tok);
+                            return 1;
+                        }
+                        *eq = 0;
+                        int c[3];
+                        if (parse_color(eq + 1, c))
+                            return 1;
+                        /* the key part may be a '|'-separated list ('|' was
+                         * chosen because ',' is a colour separator) */
+                        char *start = tok;
+                        while (start < eq) {
+                            char *bar = memchr(start, '|',
+                                              eq - start);
+                            char *end = bar ? bar : eq;
+                            char key[32];
+                            if (end - start >= (int)sizeof key) {
+                                fprintf(stderr,
+                                        "bad key name in '%s'\n", tok);
+                                return 1;
+                            }
+                            snprintf(key, sizeof key, "%.*s",
+                                     (int)(end - start), start);
+                            int idx = key_index(key);
+                            if (idx < 0) {
+                                fprintf(stderr, "unknown key '%s'\n",
+                                        key);
+                                return 1;
+                            }
+                            memcpy(colors[idx], c, sizeof c);
+                            have[idx] = 1;
+                            if (!bar)
+                                break;
+                            start = bar + 1;
+                        }
+                        got = 1;
+                    }
+                    i++;
+                }
+                if (!got) {
                     fprintf(stderr,
-                            "-k needs key[|key...]=R,G,B|#RRGGBB|name\n");
+                            "per-key: -k needs "
+                            "key[|key...]=R,G,B|#RRGGBB|name\n");
                     return 1;
                 }
-                int c[3];
-                if (parse_color(eq + 1, c))
-                    return 1;
-                /* the key part may be a '|'-separated list ('|' was
-                 * chosen because ',' is a key name and a colour
-                 * separator) */
-                const char *start = v;
-                while (start < eq) {
-                    const char *bar = memchr(start, '|', eq - start);
-                    const char *end = bar ? bar : eq;
-                    char key[32];
-                    if (end - start >= (int)sizeof key) {
-                        fprintf(stderr, "bad key name in '%s'\n", v);
-                        return 1;
-                    }
-                    snprintf(key, sizeof key, "%.*s", (int)(end - start),
-                             start);
-                    int idx = key_index(key);
-                    if (idx < 0) {
-                        fprintf(stderr, "unknown key '%s'\n", key);
-                        return 1;
-                    }
-                    memcpy(colors[idx], c, sizeof c);
-                    have[idx] = 1;
-                    if (!bar)
-                        break;
-                    start = bar + 1;
-                }
+                continue;
             } else if (!strcmp(argv[i], "--all")) {
                 int c[3];
                 if (parse_color(argv[++i], c))
