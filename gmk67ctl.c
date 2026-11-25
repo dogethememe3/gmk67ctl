@@ -38,6 +38,17 @@ static void say(const char *fmt, ...)
     va_end(ap);
 }
 
+/* The value of the option at *i; a clean error (not a crash) when it is
+ * missing, e.g. `light -c` with no value. */
+static const char *opt_value(int *i, int argc, char **argv, const char *opt)
+{
+    if (*i + 1 >= argc) {
+        fprintf(stderr, "%s needs a value\n", opt);
+        exit(1);
+    }
+    return argv[++*i];
+}
+
 /* ---------------- host-side state ----------------
  *
  * The keyboard exposes no read for anything it applies: the only read
@@ -1309,7 +1320,7 @@ int main(int argc, char **argv)
         int have_color = 0, set_r = 0, set_b = 0, set_s = 0, set_d = 0;
         while (i < argc) {
             if (!strcmp(argv[i], "-e")) {
-                const char *v = argv[++i];
+                const char *v = opt_value(&i, argc, argv, "-e");
                 if (isdigit((unsigned char)v[0]))
                     effect = atoi(v);
                 else {
@@ -1322,7 +1333,7 @@ int main(int argc, char **argv)
                     effect = e->id;
                 }
             } else if (!strcmp(argv[i], "-c")) {
-                if (parse_color(argv[++i], rgb))
+                if (parse_color(opt_value(&i, argc, argv, "-c"), rgb))
                     return 1;
                 have_color = 1;
                 /* an explicit colour wins over -r (and over the saved
@@ -1333,13 +1344,13 @@ int main(int argc, char **argv)
                 random = 1;
                 set_r = 1;
             } else if (!strcmp(argv[i], "-b")) {
-                brightness = atoi(argv[++i]);
+                brightness = atoi(opt_value(&i, argc, argv, "-b"));
                 set_b = 1;
             } else if (!strcmp(argv[i], "-s")) {
-                speed = atoi(argv[++i]);
+                speed = atoi(opt_value(&i, argc, argv, "-s"));
                 set_s = 1;
             } else if (!strcmp(argv[i], "-d")) {
-                direction = atoi(argv[++i]);
+                direction = atoi(opt_value(&i, argc, argv, "-d"));
                 set_d = 1;
             } else {
                 fprintf(stderr, "bad light option %s\n", argv[i]);
@@ -1473,7 +1484,7 @@ int main(int argc, char **argv)
                 continue;
             } else if (!strcmp(argv[i], "--all")) {
                 int c[3];
-                if (parse_color(argv[++i], c))
+                if (parse_color(opt_value(&i, argc, argv, "--all"), c))
                     return 1;
                 for (int k = 0; k < NKEYS; k++) {
                     memcpy(colors[KEYS[k].idx], c, sizeof c);
@@ -1481,13 +1492,13 @@ int main(int argc, char **argv)
                 }
                 new_keys = 1;
             } else if (!strcmp(argv[i], "--brightness")) {
-                brightness = atoi(argv[++i]);
+                brightness = atoi(opt_value(&i, argc, argv, "--brightness"));
                 have_bright = 1;
             } else if (!strcmp(argv[i], "--base")) {
                 /* colour the non-custom keys are filled with, overriding
                  * the default (last main light colour) */
                 int c[3];
-                if (parse_color(argv[++i], c))
+                if (parse_color(opt_value(&i, argc, argv, "--base"), c))
                     return 1;
                 base[0] = c[0];
                 base[1] = c[1];
@@ -1548,7 +1559,7 @@ int main(int argc, char **argv)
         int np = 0;
         while (i < argc) {
             if (!strcmp(argv[i], "-l")) {
-                const char *v = argv[++i];
+                const char *v = opt_value(&i, argc, argv, "-l");
                 if (!strcasecmp(v, "fn"))
                     fn_layer = 1;
                 else if (!strcasecmp(v, "top"))
@@ -1559,7 +1570,7 @@ int main(int argc, char **argv)
                 }
             } else if (!strcmp(argv[i], "-k")) {
                 if (np < 256)
-                    pairs[np++] = argv[++i];
+                    pairs[np++] = opt_value(&i, argc, argv, "-k");
             } else {
                 fprintf(stderr, "bad remap option %s\n", argv[i]);
                 return 1;
@@ -1582,7 +1593,7 @@ int main(int argc, char **argv)
         const char *texts[64] = { 0 };
         while (i < argc) {
             if (!strcmp(argv[i], "-k")) {
-                const char *k = argv[++i];
+                const char *k = opt_value(&i, argc, argv, "-k");
                 if (key_index(k) < 0) {
                     fprintf(stderr, "unknown key '%s'\n", k);
                     return 1;
@@ -1604,7 +1615,7 @@ int main(int argc, char **argv)
                 return 1;
             } else if (!strcmp(argv[i], "-d")) {
                 if (nslots)
-                    delays[nslots - 1] = atoi(argv[++i]);
+                    delays[nslots - 1] = atoi(opt_value(&i, argc, argv, "-d"));
             } else {
                 fprintf(stderr, "bad macro option %s\n", argv[i]);
                 return 1;
