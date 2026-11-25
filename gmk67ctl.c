@@ -148,13 +148,12 @@ static int load_light_state(int *effect, int rgb[3], int *random,
 }
 
 static int save_perkey(const int colors[143][3], const int have[143],
-                       int brightness, int keep_light, const int base_rgb[3])
+                       int brightness, const int base_rgb[3])
 {
     char val[2048];
     int pos = snprintf(val, sizeof val, "brightness %d\n", brightness);
-    if (keep_light)
-        pos += snprintf(val + pos, sizeof val - pos, "base %d %d %d\n",
-                        base_rgb[0], base_rgb[1], base_rgb[2]);
+    pos += snprintf(val + pos, sizeof val - pos, "base %d %d %d\n",
+                    base_rgb[0], base_rgb[1], base_rgb[2]);
     for (int i = 0; i < 143; i++)
         if (have[i])
             pos += snprintf(val + pos, sizeof val - pos, "%d %d %d %d\n",
@@ -163,16 +162,16 @@ static int save_perkey(const int colors[143][3], const int have[143],
 }
 
 /* Returns the number of custom keys, or -1 when nothing was set.
- * When the state was saved with --keep-light, *keep_light is set to 1 and
- * base_rgb holds the colour the non-custom keys were filled with. */
+ * When the state has a base line, *has_base is set to 1 and base_rgb
+ * holds the colour the non-custom keys were filled with. */
 static int load_perkey(int colors[143][3], int have[143], int *brightness,
-                       int *keep_light, int base_rgb[3])
+                       int *has_base, int base_rgb[3])
 {
     char buf[2048] = { 0 };
     if (state_read("perkey", buf, sizeof buf) < 0)
         return -1;
     *brightness = 15;
-    *keep_light = 0;
+    *has_base = 0;
     base_rgb[0] = base_rgb[1] = base_rgb[2] = 0;
     int nset = 0;
     for (char *line = buf; *line; ) {
@@ -184,7 +183,7 @@ static int load_perkey(int colors[143][3], int have[143], int *brightness,
         } else if (!strncmp(line, "base ", 5)) {
             if (sscanf(line + 5, "%d %d %d", &base_rgb[0], &base_rgb[1],
                        &base_rgb[2]) == 3)
-                *keep_light = 1;
+                *has_base = 1;
         } else {
             int v[4];
             if (sscanf(line, "%d %d %d %d", &v[0], &v[1], &v[2], &v[3]) == 4 &&
@@ -598,7 +597,6 @@ static void cmd_help(const char *cmd)
         puts(
             "gmk67ctl per-key -k <key>[,<key>...]=R,G,B|#RRGGBB|name ... "
             "[--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [--base <colour>]\n"
-            "                                [--keep-light]\n"
             "\n"
             "  -k <key>[,<key>...]=<colour>  set one or more keys (list "
             "separated by ',') to a colour;\n"
@@ -612,9 +610,6 @@ static void cmd_help(const char *cmd)
             "                                with (defaults to the previously\n"
             "                                saved per-key base, else the last\n"
             "                                main light colour)\n"
-            "  --keep-light              kept for compatibility; keys without a\n"
-            "                                custom colour are always filled\n"
-            "                                with the base colour\n"
             "  -h, --help                show this help\n"
             "\n"
             "  Sets per-key colours and switches to per-key mode. Colours set\n"
@@ -709,19 +704,18 @@ static int write_perkey_area(uint8_t area[576])
 }
 
 static int cmd_perkey(int colors[143][3], int have[143], int brightness,
-                      int keep_light, const int base_rgb[3])
+                      const int base_rgb[3])
 {
     uint8_t area[576] = { 0 };
     /* Custom mode (0x80) only lights keys that have an entry in the
-     * per-key area, so keep-light is always on: fill every key with the
-     * base colour first, then apply the custom keys on top. */
-    if (keep_light)
-        for (int i = 0; i < 143; i++) {
-            area[i * 4] = (uint8_t)i;
-            area[i * 4 + 1] = base_rgb[0];
-            area[i * 4 + 2] = base_rgb[1];
-            area[i * 4 + 3] = base_rgb[2];
-        }
+     * per-key area, so fill every key with the base colour first, then
+     * apply the custom keys on top. */
+    for (int i = 0; i < 143; i++) {
+        area[i * 4] = (uint8_t)i;
+        area[i * 4 + 1] = base_rgb[0];
+        area[i * 4 + 2] = base_rgb[1];
+        area[i * 4 + 3] = base_rgb[2];
+    }
     for (int i = 0; i < 143; i++)
         if (have[i]) {
             area[i * 4] = (uint8_t)i;
@@ -1052,10 +1046,10 @@ static int cmd_restore(int perkey)
 
     if (perkey) {
         int colors[143][3] = { 0 }, have[143] = { 0 }, pb = 15;
-        int kl = 0, base[3] = { 0 };
-        int nkeys = load_perkey(colors, have, &pb, &kl, base);
+        int has_base = 0, base[3] = { 0 };
+        int nkeys = load_perkey(colors, have, &pb, &has_base, base);
         if (nkeys > 0) {
-            if (cmd_perkey(colors, have, pb, kl, base))
+            if (cmd_perkey(colors, have, pb, base))
                 return 1;
             say("restored per-key colours: %d key(s), brightness %d\n", nkeys, pb);
             applied = 1;
@@ -1140,12 +1134,12 @@ static void cmd_status(const char *dev)
     }
 
     int pcolors[143][3] = { 0 }, phave[143] = { 0 }, pb = 15;
-    int pkl = 0, pbase[3] = { 0 };
-    int nset = load_perkey(pcolors, phave, &pb, &pkl, pbase);
+    int has_base = 0, pbase[3] = { 0 };
+    int nset = load_perkey(pcolors, phave, &pb, &has_base, pbase);
     if (nset > 0) {
         say("per-key: %d key(s) custom, brightness %d/16\n", nset, pb);
-        if (pkl)
-            say("  keep-light base: #%02x%02x%02x\n",
+        if (has_base)
+            say("  base: #%02x%02x%02x\n",
                 pbase[0], pbase[1], pbase[2]);
         for (int i = 0; i < 143; i++)
             if (phave[i]) {
@@ -1193,9 +1187,9 @@ static void usage(void)
         "          any option omitted keeps the last value set by gmk67ctl\n"
         "          (factory defaults when none)\n"
         "\n"
-        "  per-key -k <key>[,<key>...]=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [--keep-light] [-h]\n"
-        "          set per-key colours and switch to per-key mode; --keep-light\n"
-        "          keeps the last main light colour on keys without a custom one\n"
+        "  per-key -k <key>[,<key>...]=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [--base <colour>] [-h]\n"
+        "          set per-key colours and switch to per-key mode; --base sets\n"
+        "          the colour the non-custom keys are filled with\n"
         "\n"
         "  remap -l <top|fn> -k <key>=<target> ... [-h]\n"
         "          target: key name, media name, macro:<slot>, or none\n"
@@ -1398,9 +1392,9 @@ int main(int argc, char **argv)
         /* Start from the previously saved per-key state so a new run keeps
          * the colours set by earlier per-key runs; new -k/--all keys
          * overwrite them. */
-        int prev_n = 0, prev_bright = 15, prev_kl = 0;
+        int prev_n = 0, prev_bright = 15, prev_has_base = 0;
         int prev_base[3] = { 0 };
-        prev_n = load_perkey(colors, have, &prev_bright, &prev_kl,
+        prev_n = load_perkey(colors, have, &prev_bright, &prev_has_base,
                              prev_base);
         while (i < argc) {
             if (!strcmp(argv[i], "-k")) {
@@ -1485,8 +1479,6 @@ int main(int argc, char **argv)
             } else if (!strcmp(argv[i], "--brightness")) {
                 brightness = atoi(argv[++i]);
                 have_bright = 1;
-            } else if (!strcmp(argv[i], "--keep-light")) {
-                /* kept for compatibility: keep-light is now always on */
             } else if (!strcmp(argv[i], "--base")) {
                 /* colour the non-custom keys are filled with, overriding
                  * the default (last main light colour) */
@@ -1522,15 +1514,14 @@ int main(int argc, char **argv)
         }
         if (brightness < 0) brightness = 0;
         if (brightness > 16) brightness = 16;
-        /* keep-light is now always on: keys with no custom colour are
-         * filled with the base colour so the main light stays visible in
-         * per-key custom mode (which only lights keys present in the
-         * per-key area). Without an explicit --base, keep the previously
-         * saved per-key base so a new run stays consistent; else fall back
-         * to the last main light colour (factory white when no light state
-         * is saved). */
+        /* keys with no custom colour are filled with the base colour so
+         * the main light stays visible in per-key custom mode (which only
+         * lights keys present in the per-key area). Without an explicit
+         * --base, keep the previously saved per-key base so a new run
+         * stays consistent; else fall back to the last main light colour
+         * (factory white when no light state is saved). */
         if (!have_base) {
-            if (prev_kl)
+            if (prev_has_base)
                 memcpy(base, prev_base, sizeof prev_base);
             else {
                 int e, r[3], rand, b, s, d;
@@ -1540,9 +1531,9 @@ int main(int argc, char **argv)
                     base[0] = base[1] = base[2] = 255;
             }
         }
-        if (cmd_perkey(colors, have, brightness, 1, base))
+        if (cmd_perkey(colors, have, brightness, base))
             return 1;
-        save_perkey(colors, have, brightness, 1, base);
+        save_perkey(colors, have, brightness, base);
         say("per-key: saved and switched to per-key mode\n");
         return 0;
     }
