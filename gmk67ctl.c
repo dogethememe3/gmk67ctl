@@ -422,7 +422,19 @@ static int send(const uint8_t payload[], int len)
         return -1;
     usleep(30000);
     uint8_t resp[RS];
-    return report_get(resp); /* reply echoes the command; content ignored */
+    if (report_get(resp))
+        return -1;
+    /* the reply always leads with the command's first two bytes; if
+     * the device ignored the write, the previous report is returned
+     * instead, which never starts the same way in this protocol
+     * (headers 04 xx, pages effect/key-index led) */
+    if (resp[0] != buf[0] || resp[1] != buf[1]) {
+        fprintf(stderr,
+                "device did not accept the command (no echo); it may not "
+                "be supported by this firmware\n");
+        return -1;
+    }
+    return 0;
 }
 
 static int txn_begin(void) { uint8_t b[] = { 0x04, 0x18 }; return send(b, 2); }
