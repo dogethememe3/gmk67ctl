@@ -14,6 +14,7 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <errno.h>
+#include <grp.h>
 #include <dirent.h>
 #include <ctype.h>
 #include <sys/ioctl.h>
@@ -291,9 +292,70 @@ static void for_each_hidraw(void (*cb)(const char *name, int iface))
     closedir(d);
 }
 
+/* Fail early with an actionable message when the current user cannot
+ * open the device node: the udev rule from NOTES must be in effect
+ * (node owned root:input with group r/w) and the user must be in the
+ * input group. Root bypasses both. */
+static void check_device_access(const char *path)
+{
+    if (geteuid() == 0)
+        return;
+    struct stat st;
+    if (stat(path, &st) < 0)
+        return; /* let open() report the real error */
+    if (access(path, R_OK | W_OK) == 0)
+        return;
+
+    char grp[64] = "?";
+    struct group *g = getgrgid(st.st_gid);
+    if (g && g->gr_name)
+        snprintf(grp, sizeof grp, "%s", g->gr_name);
+
+    int in_input = 0;
+    struct group *ig = getgrnam("input");
+    if (ig) {
+        int n = getgroups(0, NULL);
+        if (n >= 0) {
+            gid_t *gids = malloc((size_t)n * sizeof *gids);
+            if (gids && getgroups(n, gids) == n) {
+                for (int i = 0; i < n; i++)
+                    if (gids[i] == ig->gr_gid) {
+                        in_input = 1;
+                        break;
+                    }
+            }
+            free(gids);
+        }
+    }
+
+    if (strcmp(grp, "input") != 0) {
+        fprintf(stderr,
+                "cannot access %s (owner root:%s, mode %03o): the udev "
+                "rule is\n"
+                "not in effect; install it (see `man gmk67ctl`, NOTES), "
+                "then run:\n"
+                "  sudo udevadm control --reload-rules && sudo udevadm "
+                "trigger\n",
+                path, grp, st.st_mode & 0777);
+    } else if (!in_input) {
+        fprintf(stderr,
+                "cannot access %s: you are not in the 'input' group; add "
+                "your\n"
+                "user, then log out and back in:\n"
+                "  sudo usermod -aG input $USER\n",
+                path);
+    } else {
+        fprintf(stderr,
+                "cannot access %s (owner root:%s, mode %03o)\n",
+                path, grp, st.st_mode & 0777);
+    }
+    exit(1);
+}
+
 static int open_keyboard(const char *forced)
 {
     if (forced) {
+        check_device_access(forced);
         fd = open(forced, O_RDWR);
         if (fd < 0)
             fprintf(stderr, "cannot open %s: %s\n", forced, strerror(errno));
@@ -307,10 +369,12 @@ static int open_keyboard(const char *forced)
                         "warning: %s is the 2.4G dongle; it does not "
                         "accept vendor reports (use the USB cable)\n",
                         g_devs[i].path);
+            check_device_access(g_devs[i].path);
             fd = open(g_devs[i].path, O_RDWR);
             return fd;
         }
     if (g_ndevs > 0) {
+        check_device_access(g_devs[0].path);
         fd = open(g_devs[0].path, O_RDWR);
         if (fd >= 0)
             fprintf(stderr, "warning: opened %s (no interface 0 found)\n",
@@ -1122,6 +1186,7 @@ static int cmd_status(const char *dev)
 {
     if (dev) {
         /* a forced device must be openable, like every other command */
+        check_device_access(dev);
         int f = open(dev, O_RDWR);
         if (f < 0) {
             fprintf(stderr, "cannot open %s: %s\n", dev, strerror(errno));

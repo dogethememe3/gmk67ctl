@@ -168,7 +168,11 @@ sudo udevadm control --reload-rules && sudo udevadm trigger
 ```
 
 Your user must be in the `input` group (`sudo usermod -aG input $USER`,
-then re-login). Without the rule, run the tool with `sudo`.
+then re-login). Without the rule, run the tool with `sudo`. gmk67ctl
+checks access before opening the device and exits with an actionable
+hint when the rule is not in effect (the node is not owned root:input)
+or your user is missing from the `input` group; running as root
+bypasses the check.
 
 ## Notes / limitations
 

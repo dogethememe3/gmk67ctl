@@ -200,6 +200,12 @@ Your user must be in the
 .I input
 group.
 .IP \(bu 2
+gmk67ctl checks access before opening the device and exits with a
+hint when the udev rule is not in effect (the device node is not
+owned root:input) or your user is not in the
+.I input
+group. Running as root bypasses the check.
+.IP \(bu 2
 Writing a keymap layer or the macro area replaces the whole table/area.
 .IP \(bu 2
 The keyboard cannot report its state (lighting, per-key colors, remaps,
