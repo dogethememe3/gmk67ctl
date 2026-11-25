@@ -83,7 +83,7 @@ gmk67ctl light -b 0                    # also off (brightness 0)
 
 # per-key colours
 gmk67ctl per-key -k a=red               # one key
-gmk67ctl per-key -k 'a|s|d|f=blue'      # several keys, one colour
+gmk67ctl per-key -k a,s,d,f=blue        # several keys, one colour
 gmk67ctl per-key -k caps=white -k enter=green
 gmk67ctl per-key --all 20,20,20 --brightness 8   # dim every key
 gmk67ctl per-key -k a=red --keep-light   # rest keeps the main light colour
