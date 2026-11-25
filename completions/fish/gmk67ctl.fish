@@ -17,14 +17,54 @@ function __gmk67ctl_names
                 colourful breath spectrum outward scrolling rolling \
                 rotating explode launch ripples flowing pulsating tilt \
                 shuttle off
-        case colors
-            printf '%s\n' red orange yellow green cyan blue indigo purple \
-                magenta pink white black
         case keys
             printf '%s\n' esc 1 2 3 4 5 6 7 8 9 0 - = backspace tab \
                 q w e r t y u i o p [ ] "\\" del caps a s d f g h j k l ';' \
                 "'" enter pgup lshift z x c v b n m , . / rshift up pgdn \
                 lctrl win lalt space ralt fn left down right
+    end
+end
+
+# Preset colour names with the vendor hex value (Zuoya theme palette) as a
+# description: prints "name<TAB>hex" so fish shows the hex next to each name.
+function __gmk67ctl_colors
+    set -l names
+    if command -q gmk67ctl
+        set names (gmk67ctl colors 2>/dev/null | awk '{print $1}')
+    end
+    if test (count $names) -eq 0
+        set names red orange yellow green cyan blue indigo purple \
+            magenta pink white black
+    end
+    for n in $names
+        switch $n
+        case red
+            printf '%s\t%s\n' $n '#ff0000'
+        case orange
+            printf '%s\t%s\n' $n '#ff7a00'
+        case yellow
+            printf '%s\t%s\n' $n '#ffd000'
+        case green
+            printf '%s\t%s\n' $n '#00ff00'
+        case cyan
+            printf '%s\t%s\n' $n '#00ffd0'
+        case blue
+            printf '%s\t%s\n' $n '#00a2ff'
+        case indigo
+            printf '%s\t%s\n' $n '#0000ff'
+        case purple
+            printf '%s\t%s\n' $n '#8000ff'
+        case magenta
+            printf '%s\t%s\n' $n '#ff00ff'
+        case pink
+            printf '%s\t%s\n' $n '#ff0080'
+        case white
+            printf '%s\t%s\n' $n '#ffffff'
+        case black
+            printf '%s\t%s\n' $n '#000000'
+        case '*'
+            printf '%s\n' $n
+        end
     end
 end
 
@@ -55,7 +95,7 @@ complete -c gmk67ctl -f -s h -l help   -d "Show usage"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
     -s e -d "Effect" -a "(__gmk67ctl_names effects)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
-    -s c -d "Colour (name, #RRGGBB, or R,G,B)" -a "(__gmk67ctl_names colors)"
+    -s c -d "Colour (name, #RRGGBB, or R,G,B)" -a "(__gmk67ctl_colors)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f \
     -s r -d "Random/rainbow colour"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f -r \
@@ -71,7 +111,7 @@ complete -c gmk67ctl -n "__fish_seen_subcommand_from light" -f \
 complete -c gmk67ctl -n "__fish_seen_subcommand_from per-key" -f -r \
     -s k -d "key[,key...]=R,G,B|#RRGGBB|name" -a "(__gmk67ctl_names keys)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from per-key" -f -r \
-    -l all -d "Set every key to one colour" -a "(__gmk67ctl_names colors)"
+    -l all -d "Set every key to one colour" -a "(__gmk67ctl_colors)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from per-key" -f -r \
     -l brightness -d "Brightness 0-16" -a "(seq 0 16)"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from per-key" -f -r \

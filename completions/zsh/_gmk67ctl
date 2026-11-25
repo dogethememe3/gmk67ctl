@@ -18,7 +18,24 @@ _gmk67ctl_list() {
 }
 
 _gmk67ctl_effects() { _values 'effect' $(_gmk67ctl_list effects) }
-_gmk67ctl_colors()  { _values 'colour' $(_gmk67ctl_list colors) }
+_gmk67ctl_colors() {
+    local -a a name
+    a=(${(f)"$(gmk67ctl colors 2>/dev/null | awk '{print $1}')"})
+    if (( ! ${#a} )); then
+        a=(red orange yellow green cyan blue indigo purple magenta \
+           pink white black)
+    fi
+    # vendor preset palette (Zuoya theme.py) shown as per-name descriptions
+    local -A hex=(red '#ff0000' orange '#ff7a00' yellow '#ffd000' \
+                  green '#00ff00' cyan '#00ffd0' blue '#00a2ff' \
+                  indigo '#0000ff' purple '#8000ff' magenta '#ff00ff' \
+                  pink '#ff0080' white '#ffffff' black '#000000')
+    local -a out
+    for name in $a
+        out+=("$name:${hex[$name]}")
+    end
+    _values 'colour' $out
+}
 _gmk67ctl_keys()    { _values 'key'    $(_gmk67ctl_list keys) }
 _gmk67ctl_num16()   { _values 'value' {0..16} }
 _gmk67ctl_num4()    { _values 'value' {0..3} }
