@@ -1449,6 +1449,15 @@ int main(int argc, char **argv)
         }
         if (cmd_light(effect, rgb, random, brightness, speed, direction))
             return 1;
+        /* Writing a normal light report always leaves per-key mode
+         * (the keyboard has a single lighting-mode selector). The per-key
+         * state file is untouched, so tell the user how to get back to it. */
+        if (set_e || have_color || set_r || set_s || set_d) {
+            char pkbuf[16];
+            if (state_read("perkey", pkbuf, sizeof pkbuf) >= 0)
+                say("note: leaving per-key mode (state kept; "
+                    "restore with: gmk67ctl restore --per-key)\n");
+        }
         if (effect >= 1)
             save_light_state(effect, rgb, random, brightness, speed,
                              direction);
