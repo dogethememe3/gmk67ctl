@@ -597,7 +597,8 @@ static void cmd_help(const char *cmd)
     } else if (!strcmp(cmd, "per-key")) {
         puts(
             "gmk67ctl per-key -k <key>[,<key>...]=R,G,B|#RRGGBB|name ... "
-            "[--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [--keep-light]\n"
+            "[--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [--base <colour>]\n"
+            "                                [--keep-light]\n"
             "\n"
             "  -k <key>[,<key>...]=<colour>  set one or more keys (list "
             "separated by ',') to a colour;\n"
@@ -607,6 +608,10 @@ static void cmd_help(const char *cmd)
             "  --brightness <0-16>       per-key brightness (defaults to the\n"
             "                                previous per-key brightness, else\n"
             "                                the last main light brightness)\n"
+            "  --base <colour>           colour the non-custom keys are filled\n"
+            "                                with (defaults to the previously\n"
+            "                                saved per-key base, else the last\n"
+            "                                main light colour)\n"
             "  --keep-light              kept for compatibility; keys without a\n"
             "                                custom colour are always filled\n"
             "                                with the base colour\n"
@@ -1387,6 +1392,7 @@ int main(int argc, char **argv)
         int colors[143][3] = { 0 }, have[143] = { 0 };
         int brightness = 15;
         int have_bright = 0;
+        int have_base = 0;
         int base[3] = { 0, 0, 0 };
         int new_keys = 0;
         /* Start from the previously saved per-key state so a new run keeps
@@ -1481,6 +1487,16 @@ int main(int argc, char **argv)
                 have_bright = 1;
             } else if (!strcmp(argv[i], "--keep-light")) {
                 /* kept for compatibility: keep-light is now always on */
+            } else if (!strcmp(argv[i], "--base")) {
+                /* colour the non-custom keys are filled with, overriding
+                 * the default (last main light colour) */
+                int c[3];
+                if (parse_color(argv[++i], c))
+                    return 1;
+                base[0] = c[0];
+                base[1] = c[1];
+                base[2] = c[2];
+                have_base = 1;
             }
             else {
                 fprintf(stderr, "bad per-key option %s\n", argv[i]);
@@ -1506,20 +1522,23 @@ int main(int argc, char **argv)
         }
         if (brightness < 0) brightness = 0;
         if (brightness > 16) brightness = 16;
-        /* keep-light is always on: keys with no custom colour are filled
-         * with the base colour so the main light stays visible in per-key
-         * custom mode (which only lights keys present in the per-key
-         * area). A new run keeps the previously saved per-key base so it
-         * stays consistent; else fall back to the last main light colour
-         * (factory white when no light state is saved). */
-        if (prev_kl)
-            memcpy(base, prev_base, sizeof prev_base);
-        else {
-            int e, r[3], rand, b, s, d;
-            if (load_light_state(&e, r, &rand, &b, &s, &d) == 0)
-                memcpy(base, r, sizeof r);
-            else
-                base[0] = base[1] = base[2] = 255;
+        /* keep-light is now always on: keys with no custom colour are
+         * filled with the base colour so the main light stays visible in
+         * per-key custom mode (which only lights keys present in the
+         * per-key area). Without an explicit --base, keep the previously
+         * saved per-key base so a new run stays consistent; else fall back
+         * to the last main light colour (factory white when no light state
+         * is saved). */
+        if (!have_base) {
+            if (prev_kl)
+                memcpy(base, prev_base, sizeof prev_base);
+            else {
+                int e, r[3], rand, b, s, d;
+                if (load_light_state(&e, r, &rand, &b, &s, &d) == 0)
+                    memcpy(base, r, sizeof r);
+                else
+                    base[0] = base[1] = base[2] = 255;
+            }
         }
         if (cmd_perkey(colors, have, brightness, 1, base))
             return 1;
