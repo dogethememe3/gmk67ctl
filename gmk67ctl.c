@@ -592,6 +592,8 @@ static void light_help(void)
         "\n"
         "  Any option omitted keeps the last value set by gmk67ctl\n"
         "  (factory defaults when nothing was set yet).\n"
+        "  -b alone (no -e/-c/-r/-s/-d) updates the per-key brightness\n"
+        "  when a per-key state is saved, without leaving per-key mode.\n"
         "\n"
         "  per-key:      set per-key colours and switch to per-key mode\n"
         "                (see `gmk67ctl light per-key -h`)\n");
@@ -1344,7 +1346,8 @@ int main(int argc, char **argv)
         (i >= argc || strcmp(argv[i], "per-key"))) {
         int effect = -1, rgb[3] = { 255, 255, 255 }, random = 0;
         int brightness = 16, speed = 11, direction = 0;
-        int have_color = 0, set_r = 0, set_b = 0, set_s = 0, set_d = 0;
+        int have_color = 0, set_e = 0, set_r = 0, set_b = 0, set_s = 0,
+            set_d = 0;
         while (i < argc) {
             if (!strcmp(argv[i], "-e")) {
                 const char *v = opt_value(&i, argc, argv, "-e");
@@ -1354,6 +1357,7 @@ int main(int argc, char **argv)
                         fprintf(stderr, "effect id out of range (0-19)\n");
                         return 1;
                     }
+                    set_e = 1;
                 } else {
                     const struct effect_def *e =
                         effect_by_name(v);
@@ -1364,6 +1368,7 @@ int main(int argc, char **argv)
                         return 1;
                     }
                     effect = e->id;
+                    set_e = 1;
                 }
             } else if (!strcmp(argv[i], "-c")) {
                 if (parse_color(opt_value(&i, argc, argv, "-c"), rgb))
@@ -1426,6 +1431,22 @@ int main(int argc, char **argv)
         if (brightness > 16) brightness = 16;
         if (speed < 0) speed = 0;
         if (speed > 16) speed = 16;
+        /* `-b' alone (no -e/-c/-r/-s/-d) with a saved per-key state:
+         * re-apply the per-key area with the new brightness. Writing a
+         * normal light report would make the keyboard leave per-key
+         * mode, which reads as "brightness resets my per-key lighting". */
+        if (set_b && !set_e && !have_color && !set_r && !set_s &&
+            !set_d) {
+            int pcolors[143][3] = { 0 }, phave[143] = { 0 };
+            int pb = 15, has_base = 0, pbase[3] = { 0 };
+            if (load_perkey(pcolors, phave, &pb, &has_base, pbase) >= 0) {
+                if (cmd_perkey(pcolors, phave, brightness, pbase))
+                    return 1;
+                save_perkey(pcolors, phave, brightness, pbase);
+                say("light: per-key brightness: %d\n", brightness);
+                return 0;
+            }
+        }
         if (cmd_light(effect, rgb, random, brightness, speed, direction))
             return 1;
         if (effect >= 1)

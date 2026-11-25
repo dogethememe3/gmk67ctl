@@ -46,8 +46,10 @@ gmk67ctl full-reset                     restore factory defaults and remove
   `-r` = random/rainbow colour; `-b 0` turns the light off, `-s 0` freezes
   the animation in place. Every option is optional: any omitted value keeps
   the last value set by gmk67ctl (factory defaults when nothing was set),
-  so `light -b 10` only changes the brightness. `light -h` prints all
-  options.
+  so `light -b 10` only changes the brightness. With a saved per-key
+  state, `light -b` alone (no other option) updates the per-key
+  brightness in place — the keyboard stays in per-key mode. `light -h`
+  prints all options.
 - `light per-key`: `-k` takes `<key>[,<key>...]` (a `,`-separated list sharing one
   colour — e.g. `a,c=red`) and `--all` a preset name, `#RRGGBB`, or
   `R,G,B`; saves per-key colours, sets the per-key brightness
