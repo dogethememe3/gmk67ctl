@@ -2,8 +2,13 @@ ifeq ($(origin CC),default)
 CC      = gcc
 endif
 CFLAGS  ?= -Wall -Wextra -O2
+# Reads of uninitialized variables are undefined behavior.  -Wall already
+# warns about them (-Wuninitialized, -Wmaybe-uninitialized at -O1+), but only
+# as warnings; make them hard build errors so a build never ships with one.
+UNINIT_CFLAGS   = -Werror=uninitialized -Werror=maybe-uninitialized
 HARDEN_CFLAGS  = -fstack-protector-strong -fstack-clash-protection -fcf-protection \
-                -D_FORTIFY_SOURCE=2 -fPIE
+                -D_FORTIFY_SOURCE=2 -fPIE \
+                -ftrivial-auto-var-init=pattern
 HARDEN_LDFLAGS = -pie -Wl,-z,relro -Wl,-z,now
 PREFIX  ?= /usr/local
 DESTDIR ?=
@@ -25,7 +30,7 @@ HAVE_FISH := $(shell command -v fish 2>/dev/null)
 all: gmk67ctl
 
 gmk67ctl: gmk67ctl.c
-	$(CC) $(CFLAGS) $(HARDEN_CFLAGS) -o $@ $< $(LDFLAGS) $(HARDEN_LDFLAGS)
+	$(CC) $(CFLAGS) $(UNINIT_CFLAGS) $(HARDEN_CFLAGS) -o $@ $< $(LDFLAGS) $(HARDEN_LDFLAGS)
 
 install: gmk67ctl gmk67ctl.1
 	install -d $(BINDIR)
