@@ -70,7 +70,9 @@ gmk67ctl full-reset                     restore factory defaults and remove
   Bind one with `remap -k <key>=macro:<slot>`.
 - `full-reset`: same as `reset`, but also removes all saved state in
   ~/.config/gmk67ctl/ (state files and their directory), so the status
-  output goes back to "none set".
+  output goes back to "none set". Works without a keyboard: the
+  keyboard is only reset when one is found; the saved state is
+  removed either way.
 - `-d /dev/hidrawN` / `--device`: open a specific device instead of auto-detect.
 - `-h` / `--help`: show usage (before the command name).
 - `-q` / `--quiet`: suppress informational output (summaries, progress,

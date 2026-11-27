@@ -774,7 +774,7 @@ static void cmd_help(const char *cmd)
     } else if (!strcmp(cmd, "reset")) {
         puts("gmk67ctl reset [--per-key]\n\n  Restore the default keymap, clear all macros, and reset the\n  lighting to factory defaults (static white). Saved state in\n  ~/.config/gmk67ctl/ is kept; use `restore` to re-apply it.\n\n  --per-key           only clear the per-key colors: the per-key area on the keyboard (and exit per-key mode) plus the saved per-key state; the main lighting is re-applied from the last `light` state (factory defaults if none), and keymaps, macros and the effect state are untouched\n  -h, --help          show this help");
     } else if (!strcmp(cmd, "full-reset")) {
-        puts("gmk67ctl full-reset\n\n  Same as `reset`, but also removes all saved state in\n  ~/.config/gmk67ctl/ (effect and per-key state files and their\n  directory), so the status output goes back to \"none set\".\n\n  -h, --help          show this help");
+        puts("gmk67ctl full-reset\n\n  Same as `reset`, but also removes all saved state in\n  ~/.config/gmk67ctl/ (effect and per-key state files and their\n  directory), so the status output goes back to \"none set\".\n\n  Works without a keyboard: the keyboard is only reset when one\n  is found; the saved state is removed either way.\n\n  -h, --help          show this help");
     } else if (!strcmp(cmd, "restore")) {
         puts("gmk67ctl restore [--no-per-key]\n\n  Re-apply the last lighting state saved in\n  ~/.config/gmk67ctl/ to the keyboard, including per-key\n  colors (applied last, so the keyboard ends up in per-key mode\n  when per-key state is saved).\n\n  --no-per-key        restore the lighting only, skip per-key colors\n  -h, --help          show this help");
     }
@@ -1447,7 +1447,9 @@ int main(int argc, char **argv)
     }
 
     fd = open_keyboard(dev);
-    if (fd < 0)
+    /* full-reset handles a missing keyboard itself (its host-side half, the
+     * saved state, must not be gated on the device); everything else fails. */
+    if (fd < 0 && strcmp(cmd, "full-reset"))
         return 1;
 
     if (!strcmp(cmd, "info"))
@@ -1868,8 +1870,19 @@ int main(int argc, char **argv)
             fprintf(stderr, "bad full-reset option %s\n", argv[i]);
             return 1;
         }
-        if (cmd_reset())
-            return 1;
+        /* Without a keyboard the device half is skipped, but the host-side
+         * half (the saved state) still runs. A forced -d that cannot be
+         * opened stays a hard error, like every other command. */
+        if (fd < 0 && dev)
+            return 1; /* open error already printed */
+        if (fd >= 0) {
+            if (cmd_reset())
+                return 1;
+        } else {
+            fprintf(stderr,
+                    "full-reset: no keyboard reachable; "
+                    "the keyboard itself was not reset\n");
+        }
         state_unlink("effect");
         state_unlink("perkey");
         state_rmdir();
