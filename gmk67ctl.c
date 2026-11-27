@@ -14,6 +14,7 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <errno.h>
+#include <grp.h>
 #include <dirent.h>
 #include <ctype.h>
 #include <sys/ioctl.h>
@@ -53,7 +54,7 @@ static const char *opt_value(int *i, int argc, char **argv, const char *opt)
  *
  * The keyboard exposes no read for anything it applies: the only read
  * command (04 f5) returns an undecodable 36-entry region, not the
- * per-key colour area. So gmk67ctl remembers what it last set, and
+ * per-key color area. So gmk67ctl remembers what it last set, and
  * running it without a command shows that, clearly labelled as last-set state.
  *
  * effect: one line "id r g b random brightness speed direction"
@@ -195,7 +196,7 @@ static int save_perkey(const int colors[143][3], const int have[143],
 
 /* Returns the number of custom keys, or -1 when nothing was set.
  * When the state has a base line, *has_base is set to 1 and base_rgb
- * holds the colour the non-custom keys were filled with. */
+ * holds the color the non-custom keys were filled with. */
 static int load_perkey(int colors[143][3], int have[143], int *brightness,
                        int *has_base, int base_rgb[3])
 {
@@ -312,9 +313,70 @@ static void for_each_hidraw(void (*cb)(const char *name, int iface))
     closedir(d);
 }
 
+/* Fail early with an actionable message when the current user cannot
+ * open the device node: the udev rule from NOTES must be in effect
+ * (node owned root:input with group r/w) and the user must be in the
+ * input group. Root bypasses both. */
+static void check_device_access(const char *path)
+{
+    if (geteuid() == 0)
+        return;
+    struct stat st;
+    if (stat(path, &st) < 0)
+        return; /* let open() report the real error */
+    if (access(path, R_OK | W_OK) == 0)
+        return;
+
+    char grp[64] = "?";
+    struct group *g = getgrgid(st.st_gid);
+    if (g && g->gr_name)
+        snprintf(grp, sizeof grp, "%s", g->gr_name);
+
+    int in_input = 0;
+    struct group *ig = getgrnam("input");
+    if (ig) {
+        int n = getgroups(0, NULL);
+        if (n >= 0) {
+            gid_t *gids = malloc((size_t)n * sizeof *gids);
+            if (gids && getgroups(n, gids) == n) {
+                for (int i = 0; i < n; i++)
+                    if (gids[i] == ig->gr_gid) {
+                        in_input = 1;
+                        break;
+                    }
+            }
+            free(gids);
+        }
+    }
+
+    if (strcmp(grp, "input") != 0) {
+        fprintf(stderr,
+                "cannot access %s (owner root:%s, mode %03o): the udev "
+                "rule is\n"
+                "not in effect; install it (see `man gmk67ctl`, NOTES), "
+                "then run:\n"
+                "  sudo udevadm control --reload-rules && sudo udevadm "
+                "trigger\n",
+                path, grp, st.st_mode & 0777);
+    } else if (!in_input) {
+        fprintf(stderr,
+                "cannot access %s: you are not in the 'input' group; add "
+                "your\n"
+                "user, then log out and back in:\n"
+                "  sudo usermod -aG input $USER\n",
+                path);
+    } else {
+        fprintf(stderr,
+                "cannot access %s (owner root:%s, mode %03o)\n",
+                path, grp, st.st_mode & 0777);
+    }
+    exit(1);
+}
+
 static int open_keyboard(const char *forced)
 {
     if (forced) {
+        check_device_access(forced);
         fd = open(forced, O_RDWR);
         if (fd < 0)
             fprintf(stderr, "cannot open %s: %s\n", forced, strerror(errno));
@@ -328,10 +390,12 @@ static int open_keyboard(const char *forced)
                         "warning: %s is the 2.4G dongle; it does not "
                         "accept vendor reports (use the USB cable)\n",
                         g_devs[i].path);
+            check_device_access(g_devs[i].path);
             fd = open(g_devs[i].path, O_RDWR);
             return fd;
         }
     if (g_ndevs > 0) {
+        check_device_access(g_devs[0].path);
         fd = open(g_devs[0].path, O_RDWR);
         if (fd >= 0)
             fprintf(stderr, "warning: opened %s (no interface 0 found)\n",
@@ -379,7 +443,19 @@ static int send(const uint8_t payload[], int len)
         return -1;
     usleep(30000);
     uint8_t resp[RS];
-    return report_get(resp); /* reply echoes the command; content ignored */
+    if (report_get(resp))
+        return -1;
+    /* the reply always leads with the command's first two bytes; if
+     * the device ignored the write, the previous report is returned
+     * instead, which never starts the same way in this protocol
+     * (headers 04 xx, pages effect/key-index led) */
+    if (resp[0] != buf[0] || resp[1] != buf[1]) {
+        fprintf(stderr,
+                "device did not accept the command (no echo); it may not "
+                "be supported by this firmware\n");
+        return -1;
+    }
+    return 0;
 }
 
 static int txn_begin(void) { uint8_t b[] = { 0x04, 0x18 }; return send(b, 2); }
@@ -413,7 +489,7 @@ static const int NKEYS = sizeof KEYS / sizeof KEYS[0];
 struct effect_def { const char *name; int id; };
 static const struct effect_def EFFECTS[] = {
     { "static", 1 }, { "single-on", 2 }, { "single-off", 3 },
-    { "glittering", 4 }, { "falling", 5 }, { "colourful", 6 },
+    { "glittering", 4 }, { "falling", 5 }, { "colorful", 6 },
     { "breath", 7 }, { "spectrum", 8 }, { "outward", 9 },
     { "scrolling", 10 }, { "rolling", 11 }, { "rotating", 12 },
     { "explode", 13 }, { "launch", 14 }, { "ripples", 15 },
@@ -529,7 +605,7 @@ static void cmd_effects(void)
         say("%-10s %d\n", EFFECTS[i].name, EFFECTS[i].id);
 }
 
-/* Preset colours — the vendor app palette (what FN+-> cycles through).
+/* Preset colors — the vendor app palette (what FN+-> cycles through).
    -c accepts one of these names, #RRGGBB, or an explicit R,G,B. */
 struct color_def { const char *name; int rgb[3]; };
 static const struct color_def COLORS[] = {
@@ -600,23 +676,30 @@ static int cmd_light(int effect, int rgb[3], int random, int brightness,
 static void light_help(void)
 {
     puts(
-        "gmk67ctl light [-e <effect>] [-c R,G,B|#RRGGBB|name] [-r] [-b <0-16>] [-s <0-16>] [-d <0-3>]\n"
+        "gmk67ctl light [-e|--effect <effect>] [-c|--color R,G,B|#RRGGBB|name] "
+        "[-r|--random]"
+        "\n"
+        "                  [-b|--brightness <0-16>] [-s|--speed <0-16>] "
+        "[-d|--direction <0-3>]"
+        "\n"
         "gmk67ctl light per-key -k <key>[,<key>...]=R,G,B|#RRGGBB|name ... [...]\n"
         "\n"
-        "  -e <effect>   effect name or id (see `gmk67ctl effects`); `off` turns the light off\n"
-        "  -c <colour>   preset name (see `gmk67ctl colors`), #RRGGBB, or R,G,B\n"
-        "  -r            random/rainbow colour (overridden by -c)\n"
-        "  -b <0-16>     brightness; 0 turns the light off\n"
-        "  -s <0-16>     speed; 0 freezes the animation\n"
-        "  -d <0-3>      direction\n"
-        "  -h, --help    show this help\n"
+        "  -e, --effect <effect>     effect name or id (see `gmk67ctl effects`); "
+        "`off` turns the light off\n"
+        "  -c, --color <color>       preset name (see `gmk67ctl colors`), #RRGGBB, "
+        "or R,G,B\n"
+        "  -r, --random              random/rainbow color (overridden by -c)\n"
+        "  -b, --brightness <0-16>   brightness; 0 turns the light off\n"
+        "  -s, --speed <0-16>        speed; 0 freezes the animation\n"
+        "  -d, --direction <0-3>     direction\n"
+        "  -h, --help                show this help\n"
         "\n"
         "  Any option omitted keeps the last value set by gmk67ctl\n"
         "  (factory defaults when nothing was set yet).\n"
         "  -b alone (no -e/-c/-r/-s/-d) updates the per-key brightness\n"
         "  when a per-key state is saved, without leaving per-key mode.\n"
         "\n"
-        "  per-key:      set per-key colours and switch to per-key mode\n"
+        "  per-key:      set per-key colors and switch to per-key mode\n"
         "                (see `gmk67ctl light per-key -h`)\n");
 }
 
@@ -624,26 +707,26 @@ static void perkey_help(void)
 {
     puts(
         "gmk67ctl light per-key -k <key>[,<key>...]=R,G,B|#RRGGBB|name ... "
-        "[--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [--base <colour>]\n"
+        "[--all R,G,B|#RRGGBB|name] [--brightness <0-16>] [--base <color>]\n"
         "\n"
-        "  -k <key>[,<key>...]=<colour>  set one or more keys (list "
-        "separated by ',') to a colour;\n"
-        "                                <colour>: preset name (see "
+        "  -k <key>[,<key>...]=<color>  set one or more keys (list "
+        "separated by ',') to a color;\n"
+        "                                <color>: preset name (see "
         "`colors`), #RRGGBB, or R,G,B\n"
-        "  --all <colour>            set every key to a colour\n"
+        "  --all <color>            set every key to a color\n"
         "  --brightness <0-16>       per-key brightness (defaults to the\n"
         "                                previous per-key brightness, else\n"
         "                                the last main light brightness)\n"
-        "  --base <colour>           colour the non-custom keys are filled\n"
+        "  --base <color>           color the non-custom keys are filled\n"
         "                                with (defaults to the previously\n"
         "                                saved per-key base, else the last\n"
-        "                                main light colour)\n"
+        "                                main light color)\n"
         "  -h, --help                show this help\n"
         "\n"
-        "  Sets per-key colours and switches to per-key mode. Colours set\n"
+        "  Sets per-key colors and switches to per-key mode. Colors set\n"
         "  by earlier per-key runs are kept; only the keys named in this\n"
         "  run change. --base fills only keys without a custom entry, so\n"
-        "  earlier custom keys keep their colours; use --all or\n"
+        "  earlier custom keys keep their colors; use --all or\n"
         "  `reset --per-key` to clear them.\n");
 }
 
@@ -658,40 +741,42 @@ static void cmd_help(const char *cmd)
     } else if (!strcmp(cmd, "effects")) {
         puts("gmk67ctl effects\n\n  List the lighting effect names and ids.");
     } else if (!strcmp(cmd, "colors")) {
-        puts("gmk67ctl colors\n\n  List the preset colour names usable with -c / -k / --all.");
+        puts("gmk67ctl colors\n\n  List the preset color names usable with -c / -k / --all.");
     } else if (!strcmp(cmd, "info")) {
         puts("gmk67ctl info\n\n  Request a state read from the device (best effort).");
     } else if (!strcmp(cmd, "remap")) {
         puts(
-            "gmk67ctl remap -l <top|fn> -k <key>=<target> ...\n"
+            "gmk67ctl remap [-l|--layer <top|fn>] [-k|--key <key>=<target>] ...\n"
             "\n"
-            "  -l <top|fn>     which layer to write (default top)\n"
-            "  -k <key>=<target>  remap a key; target is a key name, a "
+            "  -l, --layer <top|fn>   which layer to write (default top)\n"
+            "  -k, --key <key>=<target>  remap a key; target is a key name, a "
             "media name, macro:<slot>, or empty (none)\n"
-            "  -h, --help      show this help\n"
+            "  -h, --help             show this help\n"
             "\n"
             "  NOTE: replaces the whole layer table; unlisted keys return "
             "to their default function.\n");
     } else if (!strcmp(cmd, "macro")) {
         puts(
-            "gmk67ctl macro -k <key> -t '<text>' [-d <ms>] ...   "
-            "(repeat -k/-t pairs)\n"
+            "gmk67ctl macro [-k|--key <key>] [-t|--text '<text>'] "
+            "[-d|--delay <ms>] ...\n"
+            "               (repeat -k/-t pairs)\n"
             "\n"
-            "  -k <key>      key the macro is bound to\n"
-            "  -t '<text>'   the macro text; letters/digits/symbols plus "
-            "{ENTER} {TAB} {ESC} etc.\n"
-            "  -d <ms>       delay in ms after the preceding macro\n"
-            "  -h, --help    show this help\n"
+            "  -k, --key <key>       key the macro is bound to\n"
+            "  -t, --text '<text>'   the macro text; letters/digits/symbols "
+            "plus\n"
+            "                        {ENTER} {TAB} {ESC} etc.\n"
+            "  -d, --delay <ms>      delay in ms after the preceding macro\n"
+            "  -h, --help            show this help\n"
             "\n"
             "  Slots are assigned 0..n-1 in order; replaces all macros.\n"
             "  Bind a key afterwards with: gmk67ctl remap -l top "
             "-k <key>=macro:<slot>\n");
     } else if (!strcmp(cmd, "reset")) {
-        puts("gmk67ctl reset [--per-key]\n\n  Restore the default keymap, clear all macros, and reset the\n  lighting to factory defaults (static white). Saved state in\n  ~/.config/gmk67ctl/ is kept; use `restore` to re-apply it.\n\n  --per-key           only clear the per-key colours: the per-key area on the keyboard (and exit per-key mode) plus the saved per-key state; the main lighting is re-applied from the last `light` state (factory defaults if none), and keymaps, macros and the effect state are untouched\n  -h, --help          show this help");
+        puts("gmk67ctl reset [--per-key]\n\n  Restore the default keymap, clear all macros, and reset the\n  lighting to factory defaults (static white). Saved state in\n  ~/.config/gmk67ctl/ is kept; use `restore` to re-apply it.\n\n  --per-key           only clear the per-key colors: the per-key area on the keyboard (and exit per-key mode) plus the saved per-key state; the main lighting is re-applied from the last `light` state (factory defaults if none), and keymaps, macros and the effect state are untouched\n  -h, --help          show this help");
     } else if (!strcmp(cmd, "full-reset")) {
         puts("gmk67ctl full-reset\n\n  Same as `reset`, but also removes all saved state in\n  ~/.config/gmk67ctl/ (effect and per-key state files and their\n  directory), so the status output goes back to \"none set\".\n\n  -h, --help          show this help");
     } else if (!strcmp(cmd, "restore")) {
-        puts("gmk67ctl restore [--per-key]\n\n  Re-apply the last lighting state saved in\n  ~/.config/gmk67ctl/ to the keyboard.\n\n  --per-key           also restore per-key colours, applied last so the\n  keyboard ends up in per-key mode\n  -h, --help          show this help");
+        puts("gmk67ctl restore [--no-per-key]\n\n  Re-apply the last lighting state saved in\n  ~/.config/gmk67ctl/ to the keyboard, including per-key\n  colors (applied last, so the keyboard ends up in per-key mode\n  when per-key state is saved).\n\n  --no-per-key        restore the lighting only, skip per-key colors\n  -h, --help          show this help");
     }
 }
 
@@ -728,7 +813,7 @@ static int parse_color(const char *s, int rgb[3])
             goto bad;
     return 0;
 bad:
-    fprintf(stderr, "bad colour '%s' (use R,G,B, #RRGGBB, or a name from `gmk67ctl colors`)\n", s);
+    fprintf(stderr, "bad color '%s' (use R,G,B, #RRGGBB, or a name from `gmk67ctl colors`)\n", s);
     return -1;
 }
 
@@ -754,7 +839,7 @@ static int cmd_perkey(int colors[143][3], int have[143], int brightness,
 {
     uint8_t area[576] = { 0 };
     /* Custom mode (0x80) only lights keys that have an entry in the
-     * per-key area, so fill every key with the base colour first, then
+     * per-key area, so fill every key with the base color first, then
      * apply the custom keys on top. */
     for (int i = 0; i < 143; i++) {
         area[i * 4] = (uint8_t)i;
@@ -913,7 +998,7 @@ static int text_to_events(const char *text, uint8_t ev[1024][2], int *n)
                     for (int k = 0; k < 14; k++)
                         if (!strcmp(name, SP[k].n)) {
                             usage = SP[k].u;
-                            i = (int)(c - T) + 1;
+                            i = (int)(c - T);
                             goto tap;
                         }
                 }
@@ -983,7 +1068,7 @@ static int build_macro_area(uint8_t area[576], int slots[64],
     int pos = MACRO_BASE;
     for (int s = 0; s < nslots; s++) {
         uint8_t ev[1024][2];
-        int n;
+        int n = 0;
         if (text_to_events(texts[s], ev, &n))
             return -1;
         int items = 0, len = 10;
@@ -1043,7 +1128,7 @@ static int cmd_macro(int slots[64], const char *texts[64], int delays[64],
     return send((const uint8_t[]){ 0x04, 0x02 }, 2);
 }
 
-/* Clear the per-key colour area and switch the keyboard out of per-key
+/* Clear the per-key color area and switch the keyboard out of per-key
  * custom mode (0x80) by sending factory-default lighting (static white,
  * brightness 16, speed 11). */
 static int reset_perkey(void)
@@ -1069,12 +1154,12 @@ static int cmd_reset(void)
     int delays[64] = { 0 };
     if (cmd_macro(slots, texts, delays, 1))
         return 1;
-    /* clear the per-key colour area and restore factory-default lighting */
+    /* clear the per-key color area and restore factory-default lighting */
     return reset_perkey();
 }
 
 /* Re-apply the last lighting state saved in ~/.config/gmk67ctl/ to the
- * keyboard. With perkey, also restore per-key colours afterwards, so the
+ * keyboard. With perkey, also restore per-key colors afterwards, so the
  * keyboard ends up in per-key custom mode. */
 static int cmd_restore(int perkey)
 {
@@ -1097,19 +1182,20 @@ static int cmd_restore(int perkey)
         if (nkeys > 0) {
             if (cmd_perkey(colors, have, pb, base))
                 return 1;
-            say("restored per-key colours: %d key(s), brightness %d\n", nkeys, pb);
+            say("restored per-key colors: %d key(s), brightness %d\n", nkeys, pb);
             applied = 1;
         } else
             say("note: no saved per-key state in ~/.config/gmk67ctl/\n");
     }
 
     if (!applied)
-        say("nothing to restore: no saved state in ~/.config/gmk67ctl/\n");
+        say("nothing to restore: no saved lighting state in "
+            "~/.config/gmk67ctl/\n");
     return 0;
 }
 
 /* The one read the keyboard offers: 04 f5 + 9 pages = the 576-byte
- * per-key colour area (144 slots x [index, r, g, b]; slot 143 is the
+ * per-key color area (144 slots x [index, r, g, b]; slot 143 is the
  * aa 55 trailer, not a key). No effect/layer/macro reads exist. */
 static int read_perkey_area(uint8_t area[576])
 {
@@ -1144,6 +1230,7 @@ static int cmd_status(const char *dev)
 {
     if (dev) {
         /* a forced device must be openable, like every other command */
+        check_device_access(dev);
         int f = open(dev, O_RDWR);
         if (f < 0) {
             fprintf(stderr, "cannot open %s: %s\n", dev, strerror(errno));
@@ -1224,7 +1311,7 @@ static void usage(void)
         "usage: gmk67ctl [options] command\n"
         "\n"
         "options:\n"
-        "  -d /dev/hidrawN   open this device instead of auto-detect\n"
+        "  -d, --device /dev/hidrawN   open this device instead of auto-detect\n"
         "  -q, --quiet       suppress informational output (anywhere; errors shown)\n"
         "  -h, --help        show this help; after a command, that\n"
         "                    command's help\n"
@@ -1233,39 +1320,42 @@ static void usage(void)
         "  list                          list detected devices\n"
         "  keys                          list key names and light indices\n"
         "  effects                       list lighting effect names/ids\n"
-        "  colors                        list preset colour names\n"
+        "  colors                        list preset color names\n"
         "  info                          request a state read (best effort)\n"
         "\n"
-        "  light [-e <effect>] [-c R,G,B|#RRGGBB|name] [-r] [-b <0-16>] [-s <0-16>] [-d <0-3>] [-h]\n"
+        "  light [-e|--effect <effect>] [-c|--color R,G,B|#RRGGBB|name] [-r|--random]\n"
+        "        [-b|--brightness <0-16>] [-s|--speed <0-16>] [-d|--direction <0-3>] [-h]\n"
         "          set lighting; -c takes a name (see `colors`), #RRGGBB, or R,G,B;\n"
         "          -b 0 turns the light off, -s 0 freezes the animation;\n"
         "          any option omitted keeps the last value set by gmk67ctl\n"
         "          (factory defaults when none)\n"
-        "  light per-key -k <key>[,<key>...]=R,G,B|#RRGGBB|name ... [--all R,G,B|#RRGGBB|name]\n"
-        "              [--brightness <0-16>] [--base <colour>] [-h]\n"
-        "          set per-key colours and switch to per-key mode; --base sets\n"
-        "          the colour the non-custom keys are filled with\n"
         "\n"
-        "  remap -l <top|fn> -k <key>=<target> ... [-h]\n"
+        "  light per-key [-k|--key <key>[,<key>...]=R,G,B|#RRGGBB|name] ... [--all R,G,B|#RRGGBB|name]\n"
+        "              [-b|--brightness <0-16>] [--base <color>] [-h]\n"
+        "          set per-key colors and switch to per-key mode; --base sets\n"
+        "          the color the non-custom keys are filled with\n"
+        "\n"
+        "  remap [-l|--layer <top|fn>] [-k|--key <key>=<target>] ... [-h]\n"
         "          target: key name, media name, macro:<slot>, or none\n"
         "          NOTE: replaces the whole layer table; unlisted keys\n"
         "          return to their default function\n"
         "\n"
-        "  macro -k <key> -t '<text>' [-d <ms>] ... [-h]   (repeat -k/-t pairs)\n"
+        "  macro [-k|--key <key>] [-t|--text '<text>'] [-d|--delay <ms>] ... [-h]\n"
+        "        (repeat -k/-t pairs)\n"
         "          text macros: letters/digits/symbols + {ENTER} {TAB} etc.\n"
         "          slots are assigned 0..n-1 in order; replaces all macros\n"
         "\n"
         "  reset [--per-key]             restore default keymap, macros and\n"
         "                                lighting to factory defaults;\n"
         "                                --per-key only clears the per-key\n"
-        "                                colours (keyboard and saved\n"
+        "                                colors (keyboard and saved\n"
         "                                state)\n"
         "  full-reset                    same as `reset`, plus remove all\n"
         "                                saved state in ~/.config/gmk67ctl/\n"
-        "  restore [--per-key]           re-apply the last lighting state\n"
-        "                                saved in ~/.config/gmk67ctl/;\n"
-        "                                --per-key also restores per-key\n"
-        "                                colours\n"
+        "  restore [--no-per-key]        re-apply the last lighting state\n"
+        "                                saved in ~/.config/gmk67ctl/, including\n"
+        "                                per-key colors; --no-per-key skips the\n"
+        "                                per-key colors\n"
         "\n"
         "notes:\n"
         "  The keyboard cannot report its lighting state, so gmk67ctl\n"
@@ -1302,7 +1392,7 @@ int main(int argc, char **argv)
     // precede the command (light's own -d means direction).
     int i = 1;
     while (i < argc) {
-        if (!strcmp(argv[i], "-d")) {
+        if (!strcmp(argv[i], "-d") || !strcmp(argv[i], "--device")) {
             if (i + 1 >= argc) {
                 fprintf(stderr, "-d needs a device path (e.g. /dev/hidraw1)\n");
                 return 1;
@@ -1370,7 +1460,7 @@ int main(int argc, char **argv)
         int have_color = 0, set_e = 0, set_r = 0, set_b = 0, set_s = 0,
             set_d = 0;
         while (i < argc) {
-            if (!strcmp(argv[i], "-e")) {
+            if (!strcmp(argv[i], "-e") || !strcmp(argv[i], "--effect")) {
                 const char *v = opt_value(&i, argc, argv, "-e");
                 if (isdigit((unsigned char)v[0])) {
                     effect = atoi(v);
@@ -1391,18 +1481,18 @@ int main(int argc, char **argv)
                     effect = e->id;
                     set_e = 1;
                 }
-            } else if (!strcmp(argv[i], "-c")) {
+            } else if (!strcmp(argv[i], "-c") || !strcmp(argv[i], "--color")) {
                 if (parse_color(opt_value(&i, argc, argv, "-c"), rgb))
                     return 1;
                 have_color = 1;
-                /* an explicit colour wins over -r (and over the saved
-                 * random flag): -c means a solid colour */
+                /* an explicit color wins over -r (and over the saved
+                 * random flag): -c means a solid color */
                 random = 0;
                 set_r = 1;
-            } else if (!strcmp(argv[i], "-r")) {
+            } else if (!strcmp(argv[i], "-r") || !strcmp(argv[i], "--random")) {
                 random = 1;
                 set_r = 1;
-            } else if (!strcmp(argv[i], "-b")) {
+            } else if (!strcmp(argv[i], "-b") || !strcmp(argv[i], "--brightness")) {
                 const char *v = opt_value(&i, argc, argv, "-b");
                 if (isdigit((unsigned char)v[0])) {
                     brightness = atoi(v);
@@ -1412,16 +1502,20 @@ int main(int argc, char **argv)
                             "bad brightness value '%s' (use 0-16)\n", v);
                     return 1;
                 }
-            } else if (!strcmp(argv[i], "-s")) {
+            } else if (!strcmp(argv[i], "-s") || !strcmp(argv[i], "--speed")) {
                 speed = atoi(opt_value(&i, argc, argv, "-s"));
                 set_s = 1;
-            } else if (!strcmp(argv[i], "-d")) {
+            } else if (!strcmp(argv[i], "-d") ||
+                       !strcmp(argv[i], "--direction")) {
                 direction = atoi(opt_value(&i, argc, argv, "-d"));
                 if (direction < 0 || direction > 3) {
                     fprintf(stderr, "direction out of range (0-3)\n");
                     return 1;
                 }
                 set_d = 1;
+            } else {
+                fprintf(stderr, "bad light option %s\n", argv[i]);
+                return 1;
             }
             i++;
         }
@@ -1498,22 +1592,22 @@ int main(int argc, char **argv)
         int base[3] = { 0, 0, 0 };
         int new_keys = 0;
         /* Start from the previously saved per-key state so a new run keeps
-         * the colours set by earlier per-key runs; new -k/--all keys
+         * the colors set by earlier per-key runs; new -k/--all keys
          * overwrite them. */
         int prev_n = 0, prev_bright = 15, prev_has_base = 0;
         int prev_base[3] = { 0 };
         prev_n = load_perkey(colors, have, &prev_bright, &prev_has_base,
                              prev_base);
         while (i < argc) {
-            if (!strcmp(argv[i], "-k")) {
-                /* -k takes one or more key[,key...]=colour tokens, separated
+            if (!strcmp(argv[i], "-k") || !strcmp(argv[i], "--key")) {
+                /* -k takes one or more key[,key...]=color tokens, separated
                  * by spaces and/or spread across several arguments:
                  *     gmk67ctl light per-key -k a=red b=blue
                  *     gmk67ctl light per-key -k "a=red b=blue"
                  *     gmk67ctl light per-key -k a,c=#ffffff enter=#cccccc
-                 * A key may be a ','-separated list sharing one colour
+                 * A key may be a ','-separated list sharing one color
                  * (a,c=red). Space is the token separator; ',' after '=' is
-                 * a colour separator (R,G,B). */
+                 * a color separator (R,G,B). */
                 i++;
                 int got = 0;
                 while (i < argc && argv[i][0] != '-') {
@@ -1536,7 +1630,7 @@ int main(int argc, char **argv)
                         if (parse_color(eq + 1, c))
                             return 1;
                         /* the key part may be a list of keys separated by
-                         * ',' (e.g. a,c=red); the colour part after '=' may
+                         * ',' (e.g. a,c=red); the color part after '=' may
                          * still use ',' for R,G,B because we split on the
                          * last '=' first */
                         char *start = tok;
@@ -1585,12 +1679,13 @@ int main(int argc, char **argv)
                     have[KEYS[k].idx] = 1;
                 }
                 new_keys = 1;
-            } else if (!strcmp(argv[i], "--brightness")) {
+            } else if (!strcmp(argv[i], "--brightness") ||
+                       !strcmp(argv[i], "-b")) {
                 brightness = atoi(opt_value(&i, argc, argv, "--brightness"));
                 have_bright = 1;
             } else if (!strcmp(argv[i], "--base")) {
-                /* colour the non-custom keys are filled with, overriding
-                 * the default (last main light colour) */
+                /* color the non-custom keys are filled with, overriding
+                 * the default (last main light color) */
                 int c[3];
                 if (parse_color(opt_value(&i, argc, argv, "--base"), c))
                     return 1;
@@ -1623,11 +1718,11 @@ int main(int argc, char **argv)
         }
         if (brightness < 0) brightness = 0;
         if (brightness > 16) brightness = 16;
-        /* keys with no custom colour are filled with the base colour so
+        /* keys with no custom color are filled with the base color so
          * the main light stays visible in per-key custom mode (which only
          * lights keys present in the per-key area). Without an explicit
          * --base, keep the previously saved per-key base so a new run
-         * stays consistent; else fall back to the last main light colour
+         * stays consistent; else fall back to the last main light color
          * (factory white when no light state is saved). */
         if (!have_base) {
             if (prev_has_base)
@@ -1652,7 +1747,7 @@ int main(int argc, char **argv)
         const char *pairs[256];
         int np = 0;
         while (i < argc) {
-            if (!strcmp(argv[i], "-l")) {
+            if (!strcmp(argv[i], "-l") || !strcmp(argv[i], "--layer")) {
                 const char *v = opt_value(&i, argc, argv, "-l");
                 if (!strcasecmp(v, "fn"))
                     fn_layer = 1;
@@ -1662,7 +1757,7 @@ int main(int argc, char **argv)
                     fprintf(stderr, "-l needs top|fn\n");
                     return 1;
                 }
-            } else if (!strcmp(argv[i], "-k")) {
+            } else if (!strcmp(argv[i], "-k") || !strcmp(argv[i], "--key")) {
                 if (np < 256)
                     pairs[np++] = opt_value(&i, argc, argv, "-k");
             } else {
@@ -1686,7 +1781,7 @@ int main(int argc, char **argv)
         int slots[64] = { 0 }, delays[64] = { 0 }, nslots = 0;
         const char *texts[64] = { 0 };
         while (i < argc) {
-            if (!strcmp(argv[i], "-k")) {
+            if (!strcmp(argv[i], "-k") || !strcmp(argv[i], "--key")) {
                 const char *k = opt_value(&i, argc, argv, "-k");
                 if (key_index(k) < 0) {
                     fprintf(stderr,
@@ -1694,8 +1789,11 @@ int main(int argc, char **argv)
                     return 1;
                 }
                 /* -t must follow */
-                if (i + 2 >= argc || strcmp(argv[i + 1], "-t")) {
-                    fprintf(stderr, "-k needs a following -t '<text>'\n");
+                if (i + 2 >= argc ||
+                    (strcmp(argv[i + 1], "-t") &&
+                     strcmp(argv[i + 1], "--text"))) {
+                    fprintf(stderr,
+                            "-k needs a following -t/--text '<text>'\n");
                     return 1;
                 }
                 if (nslots < 64) {
@@ -1705,10 +1803,10 @@ int main(int argc, char **argv)
                     nslots++;
                 }
                 i += 2;
-            } else if (!strcmp(argv[i], "-t")) {
+            } else if (!strcmp(argv[i], "-t") || !strcmp(argv[i], "--text")) {
                 fprintf(stderr, "-t must follow -k\n");
                 return 1;
-            } else if (!strcmp(argv[i], "-d")) {
+            } else if (!strcmp(argv[i], "-d") || !strcmp(argv[i], "--delay")) {
                 if (nslots) {
                     int d = atoi(opt_value(&i, argc, argv, "-d"));
                     if (d < 0 || d > 65535) {
@@ -1745,12 +1843,12 @@ int main(int argc, char **argv)
         }
         if (perkey) {
             if (!g_quiet)
-                fprintf(stderr, "clearing per-key colours...\n");
+                fprintf(stderr, "clearing per-key colors...\n");
             uint8_t zero[576] = { 0 };
             if (write_perkey_area(zero))
                 return 1;
             /* Exit per-key mode by re-applying the last normal lighting, so
-             * the main effect/colour is preserved (factory defaults if none
+             * the main effect/color is preserved (factory defaults if none
              * was saved) rather than being reset to factory defaults. */
             int e = 1, rgb[3] = { 255, 255, 255 }, random = 0, brightness = 16,
                 speed = 11, direction = 0;
@@ -1780,10 +1878,10 @@ int main(int argc, char **argv)
     }
 
     if (!strcmp(cmd, "restore")) {
-        int perkey = 0;
+        int perkey = 1;
         while (i < argc) {
-            if (!strcmp(argv[i], "--per-key"))
-                perkey = 1;
+            if (!strcmp(argv[i], "--no-per-key"))
+                perkey = 0;
             else {
                 fprintf(stderr, "bad restore option %s\n", argv[i]);
                 return 1;

@@ -3,7 +3,7 @@
 gmk67ctl \- CLI control for the Zuoya GMK67 keyboard (USB 05ac:024f)
 .SH SYNOPSIS
 .B gmk67ctl
-.RI [ \-d " device" ]
+.RI [ \-d | \-\-device " /dev/hidrawN" ]
 .RB [ command ]
 .RI [ options ]
 .TP
@@ -20,7 +20,7 @@ The 2.4G dongle and Bluetooth do not accept these commands \(em connect the
 keyboard by USB cable.
 .SH OPTIONS
 .TP
-.BI \-d " /dev/hidrawN"
+.BI \-d , \-\-device " /dev/hidrawN"
 Open this device instead of auto-detecting.
 .TP
 .B \-q , \-\-quiet
@@ -42,7 +42,7 @@ List key names and their light indices.
 List lighting effect names and ids.
 .TP
 .B colors
-List the preset colour names accepted by
+List the preset color names accepted by
 .BR light \ \-c
 and
 .BR light per-key .
@@ -50,22 +50,22 @@ and
 .B info
 Request a state read (best effort; no reliable decode is known).
 .TP
-.BI light " [ \-e " effect " ] [ \-c " R,G,B|#RRGGBB|name " ] [ \-r ] [ \-b " 0\-16 " ] [ \-s " 0\-16 " ] [ \-d " 0\-3 " ] [ \-h ]
+.BI light " [ \-e | \-\-effect " effect " ] [ \-c | \-\-color " R,G,B|#RRGGBB|name " ] [ \-r | \-\-random ] [ \-b | \-\-brightness " 0\-16 " ] [ \-s | \-\-speed " 0\-16 " ] [ \-d | \-\-direction " 0\-3 " ] [ \-h | \-\-help ]
 Set the lighting.
-.B \-c
-sets the colour: a preset name
+.BI \-c , \-\-color
+sets the color: a preset name
 .BR ( red , " orange, " yellow, " green, " cyan, " blue, " indigo, " purple, " magenta, " pink, " white, black )
 or a hex value
 .B #RRGGBB
 (e.g. #ff8000) or an explicit
 .B R,G,B .
-.B \-r
-uses random/rainbow colour,
-.B \-b
+.BI \-r , \-\-random
+uses random/rainbow color,
+.BI \-b , \-\-brightness
 sets brightness (0\-16; 0 turns the light off),
-.B \-s
+.BI \-s , \-\-speed
 sets speed (0\-16; 0 freezes the animation),
-.B \-d
+.BI \-d , \-\-direction
 sets direction (0\-3).
 Any omitted option keeps the last value set by gmk67ctl (see NOTES);
 factory defaults (static, 255,255,255) apply when nothing was set yet.
@@ -92,30 +92,30 @@ print the full option list.
 .B light per-key
 is a subcommand of
 .BR light :
-it sets per-key colours (see below).
+it sets per-key colors (see below).
 .TP
-.BR light per-key " \-k " key "[," key "...]" = R,G,B|#RRGGBB|name " ... [ \-\-all " R,G,B|#RRGGBB|name " ] [ \-\-brightness " 0\-16 ] [ \-\-base " colour " ] [ \-h ]
-Set per-key colours and switch the keyboard into per-key mode.
+.BR light per-key " [ \-k | \-\-key " key "[," key "...]" = R,G,B|#RRGGBB|name " ] ... [ \-\-all " R,G,B|#RRGGBB|name " ] [ \-b | \-\-brightness " 0\-16 " ] [ \-\-base " R,G,B|#RRGGBB|name " ] [ \-h | \-\-help ]
+Set per-key colors and switch the keyboard into per-key mode.
 The key part of
-.B \-k
+.BI \-k , \-\-key
 can be a list of keys separated by
 .B ,
-(e.g. a,c=red), all given the same colour.
-Colours take a preset name (see
+(e.g. a,c=red), all given the same color.
+Colors take a preset name (see
 .BR colors )
 , a hex value #RRGGBB, or an explicit
 .B R,G,B .
 .B \-\-all
-sets every key to one colour.
-.B \-\-brightness
+sets every key to one color.
+.BI \-b , \-\-brightness
 sets the per-key brightness (0 turns the key lights off); defaults
 to the last main light brightness when omitted.
-.B \-\-base
-sets the colour that keys without a custom colour are
+.B \-\-base " R,G,B|#RRGGBB|name"
+sets the color that keys without a custom color are
 filled with (defaults to the previously saved per-key base,
-else the last main light colour, factory white when nothing
+else the last main light color, factory white when nothing
 was set). It only affects keys without a custom entry:
-earlier custom keys keep their colours; use
+earlier custom keys keep their color; use
 .B \-\-all
 or
 .BR "reset \-\-per-key"
@@ -125,7 +125,7 @@ and
 .B \-\-help
 print this command's option list.
 .TP
-.BI remap " \-l " top | fn " \-k " key = target " ... [ \-h ]
+.BI remap " [ \-l | \-\-layer " top | fn " ] [ \-k | \-\-key " key = target " ] ... [ \-h | \-\-help ]
 Remap keys. The target is a key name, a media name (volup, voldown, mute,
 playpause, ...), macro:<slot>, or
 .BR none .
@@ -138,7 +138,7 @@ and
 .B \-\-help
 print this command's option list.
 .TP
-.BI macro " \-k " key " \-t " 'text' " [ \-d " ms " ] ... [ \-h ]
+.BI macro " [ \-k | \-\-key " key " ] [ \-t | \-\-text " 'text' " ] [ \-d | \-\-delay " ms " ] ... [ \-h | \-\-help ]
 Write text macros (letters, digits, symbols and {ENTER}, {TAB} etc. tokens).
 Slots are assigned 0..n\-1 in order; this replaces all macros. Bind a slot
 with
@@ -155,7 +155,7 @@ reset the lighting to factory defaults (static white, brightness 16,
 speed 11). Sending a normal effect also switches the keyboard out of
 per-key custom mode.
 .B \-\-per-key
-only clears the per-key colours: the per-key colour area on the
+only clears the per-key colors: the per-key color area on the
 keyboard (exiting per-key custom mode by re-applying the last normal
 lighting) and the saved per-key state file
 .I ~/.config/gmk67ctl/perkey .
@@ -181,20 +181,21 @@ status output (bare
 .B restore
 Re-apply the last lighting state saved in
 .I ~/.config/gmk67ctl/effect
-to the keyboard.
-.B \-\-per-key
-also restores per-key colours, applied last so the keyboard ends up in
-per-key custom mode. Does nothing (with a note) when no state is saved.
+to the keyboard, including per-key colors (applied last, so the keyboard
+ends up in per-key custom mode when per-key state is saved). Missing state
+is skipped with a note.
+.B \-\-no-per-key
+restore the lighting only, skip the per-key colors.
 .SH EXAMPLES
 .TP
 Lighting effect (breathing blue):
 .B gmk67ctl light \-e breath \-c 0,200,255 \-b 12 \-s 8
 .TP
-Solid colour (keeps the last effect; static when none was set;
+Solid color (keeps the last effect; static when none was set;
 preset name, #RRGGBB, or R,G,B):
 .B gmk67ctl light \-c red
 .TP
-Per-key colours:
+Per-key colors:
 .B gmk67ctl light per-key \-k esc=255,0,0 \-k enter=0,0,255 \-\-all 40,40,40
 .TP
 Remap PgUp to Home:
@@ -224,9 +225,15 @@ Your user must be in the
 .I input
 group.
 .IP \(bu 2
+gmk67ctl checks access before opening the device and exits with a
+hint when the udev rule is not in effect (the device node is not
+owned root:input) or your user is not in the
+.I input
+group. Running as root bypasses the check.
+.IP \(bu 2
 Writing a keymap layer or the macro area replaces the whole table/area.
 .IP \(bu 2
-The keyboard cannot report its state (lighting, per-key colours, remaps,
+The keyboard cannot report its state (lighting, per-key colors, remaps,
 macros), so gmk67ctl remembers the last values set with
 .BR light
 and
