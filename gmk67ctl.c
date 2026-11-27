@@ -25,6 +25,9 @@
 #define VID 0x05ac
 #define PID 0x024f
 #define RS 64
+#define AREA 576     /* 9 pages of RS: one effect/layer/per-key/macro area */
+#define NPERKEY 143  /* per-key slots 0..142; slot 143 is the aa 55 trailer */
+#define STATE_MAX 8192 /* saved-state buffers; worst case content ~5.4k */
 
 static int fd = -1;
 static int g_quiet = 0;
@@ -48,6 +51,33 @@ static const char *opt_value(int *i, int argc, char **argv, const char *opt)
         exit(1);
     }
     return argv[++*i];
+}
+
+/* True when arg is either form of an option. */
+static int is_opt(const char *arg, const char *short_form, const char *long_form)
+{
+    return !strcmp(arg, short_form) || !strcmp(arg, long_form);
+}
+
+/* The numeric value of the option at *i (same errors as opt_value). */
+static int opt_int(int *i, int argc, char **argv, const char *opt)
+{
+    return atoi(opt_value(i, argc, argv, opt));
+}
+
+/* The standard "unknown option for this command" error; returns 1 so callers
+ * can write `return bad_opt(cmd, argv[i]);`. cmd is the command name as it
+ * appears in usage ("light", "per-key", ...), so the message is unchanged. */
+static int bad_opt(const char *cmd, const char *arg)
+{
+    fprintf(stderr, "bad %s option %s\n", cmd, arg);
+    return 1;
+}
+
+/* The standard unknown-key error. */
+static void unknown_key(const char *key)
+{
+    fprintf(stderr, "unknown key '%s' (see: gmk67ctl keys)\n", key);
 }
 
 /* ---------------- host-side state ----------------
@@ -141,13 +171,22 @@ static void state_rmdir(void)
     rmdir(path);
 }
 
-static int save_light_state(int effect, const int rgb[3], int random,
-                            int brightness, int speed, int direction)
+/* The lighting options gmk67ctl remembers and applies as one unit. */
+struct light_state {
+    int effect;
+    int rgb[3];
+    int random;
+    int brightness;
+    int speed;
+    int direction;
+};
+
+static int save_light_state(const struct light_state *s)
 {
     char val[64];
     snprintf(val, sizeof val, "%d %d %d %d %d %d %d %d\n",
-             effect, rgb[0], rgb[1], rgb[2], random,
-             brightness, speed, direction);
+             s->effect, s->rgb[0], s->rgb[1], s->rgb[2], s->random,
+             s->brightness, s->speed, s->direction);
     return state_write("effect", val);
 }
 
@@ -156,10 +195,9 @@ static void clear_effect(void)
     state_unlink("effect");
 }
 
-/* Returns 0 on success; missing fields fall back to the light defaults.
- * Accepts the old single-int format as well. */
-static int load_light_state(int *effect, int rgb[3], int *random,
-                            int *brightness, int *speed, int *direction)
+/* Returns 0 on success; nothing is written to *s on failure. Missing fields
+ * fall back to the light defaults. Accepts the old single-int format as well. */
+static int load_light_state(struct light_state *s)
 {
     char buf[128] = { 0 };
     if (state_read("effect", buf, sizeof buf) < 0)
@@ -170,24 +208,28 @@ static int load_light_state(int *effect, int rgb[3], int *random,
         return -1;
     if (v[0] < 1 || v[0] > 19)
         return -1; /* normal effects only */
-    *effect = v[0];
+    s->effect = v[0];
     for (int i = 0; i < 3; i++)
-        rgb[i] = v[1 + i];
-    *random = v[4];
-    *brightness = v[5];
-    *speed = v[6];
-    *direction = v[7];
+        s->rgb[i] = v[1 + i];
+    s->random = v[4];
+    s->brightness = v[5];
+    s->speed = v[6];
+    s->direction = v[7];
     return 0;
 }
 
-static int save_perkey(const int colors[143][3], const int have[143],
+static int save_perkey(const int colors[NPERKEY][3], const int have[NPERKEY],
                        int brightness, const int base_rgb[3])
 {
-    char val[2048];
+    /* Sized for the worst case a state file can produce: header + 143 lines
+     * of "142 2147483647 2147483647 2147483647" (~5.4k).  The previous
+     * 2048-byte buffer overflowed once pos reached sizeof val, because
+     * sizeof val - pos then wrapped to a huge size_t. */
+    char val[STATE_MAX];
     int pos = snprintf(val, sizeof val, "brightness %d\n", brightness);
     pos += snprintf(val + pos, sizeof val - pos, "base %d %d %d\n",
                     base_rgb[0], base_rgb[1], base_rgb[2]);
-    for (int i = 0; i < 143; i++)
+    for (int i = 0; i < NPERKEY; i++)
         if (have[i])
             pos += snprintf(val + pos, sizeof val - pos, "%d %d %d %d\n",
                             i, colors[i][0], colors[i][1], colors[i][2]);
@@ -197,10 +239,10 @@ static int save_perkey(const int colors[143][3], const int have[143],
 /* Returns the number of custom keys, or -1 when nothing was set.
  * When the state has a base line, *has_base is set to 1 and base_rgb
  * holds the color the non-custom keys were filled with. */
-static int load_perkey(int colors[143][3], int have[143], int *brightness,
+static int load_perkey(int colors[NPERKEY][3], int have[NPERKEY], int *brightness,
                        int *has_base, int base_rgb[3])
 {
-    char buf[2048] = { 0 };
+    char buf[STATE_MAX] = { 0 };
     if (state_read("perkey", buf, sizeof buf) < 0)
         return -1;
     *brightness = 15;
@@ -220,7 +262,7 @@ static int load_perkey(int colors[143][3], int have[143], int *brightness,
         } else {
             int v[4];
             if (sscanf(line, "%d %d %d %d", &v[0], &v[1], &v[2], &v[3]) == 4 &&
-                v[0] >= 0 && v[0] < 143) {
+                v[0] >= 0 && v[0] < NPERKEY) {
                 colors[v[0]][0] = v[1];
                 colors[v[0]][1] = v[2];
                 colors[v[0]][2] = v[3];
@@ -373,11 +415,17 @@ static void check_device_access(const char *path)
     exit(1);
 }
 
+/* Fail-early access check, then open the node. */
+static int open_dev(const char *path)
+{
+    check_device_access(path);
+    return open(path, O_RDWR);
+}
+
 static int open_keyboard(const char *forced)
 {
     if (forced) {
-        check_device_access(forced);
-        fd = open(forced, O_RDWR);
+        fd = open_dev(forced);
         if (fd < 0)
             fprintf(stderr, "cannot open %s: %s\n", forced, strerror(errno));
         return fd;
@@ -390,13 +438,11 @@ static int open_keyboard(const char *forced)
                         "warning: %s is the 2.4G dongle; it does not "
                         "accept vendor reports (use the USB cable)\n",
                         g_devs[i].path);
-            check_device_access(g_devs[i].path);
-            fd = open(g_devs[i].path, O_RDWR);
+            fd = open_dev(g_devs[i].path);
             return fd;
         }
     if (g_ndevs > 0) {
-        check_device_access(g_devs[0].path);
-        fd = open(g_devs[0].path, O_RDWR);
+        fd = open_dev(g_devs[0].path);
         if (fd >= 0)
             fprintf(stderr, "warning: opened %s (no interface 0 found)\n",
                     g_devs[0].path);
@@ -588,9 +634,8 @@ static void cmd_list(void)
         say("%s  (interface %d%s%s)\n", g_devs[i].path, g_devs[i].iface,
             g_devs[i].iface == 0 ? ", vendor channel" : "",
             g_devs[i].product[0] ? " - " : "");
-    if (g_ndevs)
-        for (int i = 0; i < g_ndevs; i++)
-            say("      %s\n", g_devs[i].product);
+    for (int i = 0; i < g_ndevs; i++)
+        say("      %s\n", g_devs[i].product);
 }
 
 static void cmd_keys(void)
@@ -648,21 +693,10 @@ static const char *color_name_by_rgb(int r, int g, int b)
     return NULL;
 }
 
-static int cmd_light(int effect, int rgb[3], int random, int brightness,
-                     int speed, int direction)
+/* One lighting page: begin, 0x13 header, the page, end.  Used for the main
+ * light effect and for the per-key custom-mode switch. */
+static int send_light_page(const uint8_t page[RS])
 {
-    uint8_t page[RS] = { 0 };
-    page[0] = effect;
-    page[1] = rgb[0];
-    page[2] = rgb[1];
-    page[3] = rgb[2];
-    page[8] = random ? 1 : 0;
-    page[9] = brightness;   /* 0..16 */
-    page[10] = speed;       /* 0..16 */
-    page[11] = direction;
-    page[14] = 0xaa;
-    page[15] = 0x55;
-
     if (txn_begin())
         return 1;
     uint8_t hdr[] = { 0x04, 0x13, 0, 0, 0, 0, 0, 0, 1 };
@@ -671,6 +705,22 @@ static int cmd_light(int effect, int rgb[3], int random, int brightness,
     if (send(page, RS))
         return 1;
     return txn_end();
+}
+
+static int cmd_light(const struct light_state *s)
+{
+    uint8_t page[RS] = { 0 };
+    page[0] = s->effect;
+    page[1] = s->rgb[0];
+    page[2] = s->rgb[1];
+    page[3] = s->rgb[2];
+    page[8] = s->random ? 1 : 0;
+    page[9] = s->brightness;   /* 0..16 */
+    page[10] = s->speed;       /* 0..16 */
+    page[11] = s->direction;
+    page[14] = 0xaa;
+    page[15] = 0x55;
+    return send_light_page(page);
 }
 
 static void light_help(void)
@@ -817,53 +867,57 @@ bad:
     return -1;
 }
 
-/* perkey: -k key[,key...]=R,G,B|#RRGGBB|name (repeatable),
- * --all R,G,B|#RRGGBB|name, --brightness <0-16> */
-static int write_perkey_area(uint8_t area[576])
+/* The 9 x 64-byte pages of a 576-byte area: header, then the pages. */
+static int send_pages(uint8_t cmd, const uint8_t area[AREA])
 {
-    area[574] = 0xaa;
-    area[575] = 0x55;
-    if (txn_begin())
-        return 1;
-    uint8_t hdr[] = { 0x04, 0x23, 0, 0, 0, 0, 0, 0, 9 };
+    uint8_t hdr[] = { 0x04, cmd, 0, 0, 0, 0, 0, 0, 9 };
     if (send(hdr, 9))
         return 1;
     for (int i = 0; i < 9; i++)
         if (send(&area[i * RS], RS))
             return 1;
+    return 0;
+}
+
+/* Trailer + begin/end transaction + send_pages: the shared write path of the
+ * per-key area (0x23) and both layer tables (0x11 top, 0x27 fn). */
+static int write_area(uint8_t cmd, uint8_t area[AREA])
+{
+    area[AREA - 2] = 0xaa;
+    area[AREA - 1] = 0x55;
+    if (txn_begin())
+        return 1;
+    if (send_pages(cmd, area))
+        return 1;
     return txn_end();
 }
 
-static int cmd_perkey(int colors[143][3], int have[143], int brightness,
+static int write_perkey_area(uint8_t area[AREA])
+{
+    return write_area(0x23, area);
+}
+
+/* perkey: -k key[,key...]=R,G,B|#RRGGBB|name (repeatable),
+ * --all R,G,B|#RRGGBB|name, --brightness <0-16> */
+static int cmd_perkey(int colors[NPERKEY][3], int have[NPERKEY], int brightness,
                       const int base_rgb[3])
 {
-    uint8_t area[576] = { 0 };
+    uint8_t area[AREA] = { 0 };
     /* Custom mode (0x80) only lights keys that have an entry in the
-     * per-key area, so fill every key with the base color first, then
-     * apply the custom keys on top. */
-    for (int i = 0; i < 143; i++) {
+     * per-key area: every slot is written, using the base color for keys
+     * without a custom entry and the custom color for the rest. */
+    for (int i = 0; i < NPERKEY; i++) {
+        const int *c = have[i] ? colors[i] : base_rgb;
         area[i * 4] = (uint8_t)i;
-        area[i * 4 + 1] = base_rgb[0];
-        area[i * 4 + 2] = base_rgb[1];
-        area[i * 4 + 3] = base_rgb[2];
+        area[i * 4 + 1] = c[0];
+        area[i * 4 + 2] = c[1];
+        area[i * 4 + 3] = c[2];
     }
-    for (int i = 0; i < 143; i++)
-        if (have[i]) {
-            area[i * 4] = (uint8_t)i;
-            area[i * 4 + 1] = colors[i][0];
-            area[i * 4 + 2] = colors[i][1];
-            area[i * 4 + 3] = colors[i][2];
-        }
 
     if (write_perkey_area(area))
         return 1;
 
     /* switch to per-key custom mode (0x80) */
-    if (txn_begin())
-        return 1;
-    uint8_t hdr2[] = { 0x04, 0x13, 0, 0, 0, 0, 0, 0, 1 };
-    if (send(hdr2, 9))
-        return 1;
     uint8_t page[RS] = { 0 };
     page[0] = 0x80;
     page[8] = 1;
@@ -871,12 +925,10 @@ static int cmd_perkey(int colors[143][3], int have[143], int brightness,
     page[10] = 0x0f;
     page[14] = 0xaa;
     page[15] = 0x55;
-    if (send(page, RS))
-        return 1;
-    return txn_end();
+    return send_light_page(page);
 }
 
-static void fill_table(uint8_t table[576], int idx, uint8_t type,
+static void fill_table(uint8_t table[AREA], int idx, uint8_t type,
                        uint8_t a, uint8_t b)
 {
     table[idx * 4] = type;
@@ -889,24 +941,14 @@ static void fill_table(uint8_t table[576], int idx, uint8_t type,
  * target: key name | media name | macro:N | none
  * NOTE: writing a layer table replaces the whole table; unlisted keys
  * go back to default. */
-static int write_layer(int cmd_byte, uint8_t table[576])
+static int write_layer(int cmd_byte, uint8_t table[AREA])
 {
-    table[574] = 0xaa;
-    table[575] = 0x55;
-    if (txn_begin())
-        return 1;
-    uint8_t hdr[9] = { 0x04, (uint8_t)cmd_byte, 0, 0, 0, 0, 0, 0, 9 };
-    if (send(hdr, 9))
-        return 1;
-    for (int i = 0; i < 9; i++)
-        if (send(&table[i * RS], RS))
-            return 1;
-    return txn_end();
+    return write_area((uint8_t)cmd_byte, table);
 }
 
 static int cmd_remap(int fn_layer, const char *pairs[], int np)
 {
-    uint8_t table[576] = { 0 };
+    uint8_t table[AREA] = { 0 };
     int nmedia = 0, nmacro = 0;
     for (int p = 0; p < np; p++) {
         const char *eq = strrchr(pairs[p], '=');
@@ -916,7 +958,7 @@ static int cmd_remap(int fn_layer, const char *pairs[], int np)
         snprintf(key, sizeof key, "%.*s", (int)(eq - pairs[p]), pairs[p]);
         int idx = key_index(key);
         if (idx < 0) {
-            fprintf(stderr, "unknown key '%s' (see: gmk67ctl keys)\n", key);
+            unknown_key(key);
             return 1;
         }
         const char *target = eq + 1;
@@ -1061,10 +1103,10 @@ tap:
     return 0;
 }
 
-static int build_macro_area(uint8_t area[576], int slots[64],
-                           const char *texts[64], int delays[64], int nslots)
+static int build_macro_area(uint8_t area[AREA], const char *texts[64],
+                            int delays[64], int nslots)
 {
-    memset(area, 0, 576);
+    memset(area, 0, AREA);
     int pos = MACRO_BASE;
     for (int s = 0; s < nslots; s++) {
         uint8_t ev[1024][2];
@@ -1088,8 +1130,8 @@ static int build_macro_area(uint8_t area[576], int slots[64],
             fprintf(stderr, "macro space full (174 bytes)\n");
             return -1;
         }
-        area[slots[s] * 2] = pos & 0xff;
-        area[slots[s] * 2 + 1] = (pos >> 8) & 0xff;
+        area[s * 2] = pos & 0xff;
+        area[s * 2 + 1] = (pos >> 8) & 0xff;
         area[pos] = (uint8_t)items;
         pos++;
         for (int k = 0; k < n; k++) {
@@ -1106,25 +1148,20 @@ static int build_macro_area(uint8_t area[576], int slots[64],
             area[pos++] = ev[k][1];
         }
     }
-    area[574] = 0xaa;
-    area[575] = 0x55;
+    area[AREA - 2] = 0xaa;
+    area[AREA - 1] = 0x55;
     return 0;
 }
 
-static int cmd_macro(int slots[64], const char *texts[64], int delays[64],
-                     int nslots)
+static int cmd_macro(const char *texts[64], int delays[64], int nslots)
 {
-    uint8_t area[576];
-    if (build_macro_area(area, slots, texts, delays, nslots))
+    uint8_t area[AREA];
+    if (build_macro_area(area, texts, delays, nslots))
         return 1;
     if (send((const uint8_t[]){ 0x04, 0x19 }, 2))
         return 1;
-    uint8_t hdr[] = { 0x04, 0x15, 0, 0, 0, 0, 0, 0, 9 };
-    if (send(hdr, 9))
+    if (send_pages(0x15, area))
         return 1;
-    for (int i = 0; i < 9; i++)
-        if (send(&area[i * RS], RS))
-            return 1;
     return send((const uint8_t[]){ 0x04, 0x02 }, 2);
 }
 
@@ -1133,26 +1170,27 @@ static int cmd_macro(int slots[64], const char *texts[64], int delays[64],
  * brightness 16, speed 11). */
 static int reset_perkey(void)
 {
-    uint8_t zero[576] = { 0 };
+    uint8_t zero[AREA] = { 0 };
     if (write_perkey_area(zero))
         return 1;
-    int white[3] = { 255, 255, 255 };
-    return cmd_light(1, white, 0, 16, 11, 0);
+    struct light_state white = {
+        .effect = 1, .rgb = { 255, 255, 255 }, .brightness = 16, .speed = 11
+    };
+    return cmd_light(&white);
 }
 
 static int cmd_reset(void)
 {
-    uint8_t zero[576] = { 0 };
+    uint8_t zero[AREA] = { 0 };
     if (!g_quiet)
         fprintf(stderr, "resetting keymap layers, macros and lighting to defaults...\n");
     if (write_layer(0x11, zero))
         return 1;
     if (write_layer(0x27, zero))
         return 1;
-    int slots[64] = { 0 };
     const char *texts[64] = { "" };
     int delays[64] = { 0 };
-    if (cmd_macro(slots, texts, delays, 1))
+    if (cmd_macro(texts, delays, 1))
         return 1;
     /* clear the per-key color area and restore factory-default lighting */
     return reset_perkey();
@@ -1165,13 +1203,13 @@ static int cmd_restore(int perkey)
 {
     int applied = 0;
 
-    int effect, rgb[3], random, brightness, speed, direction;
-    if (load_light_state(&effect, rgb, &random, &brightness, &speed,
-                         &direction) == 0) {
-        if (cmd_light(effect, rgb, random, brightness, speed, direction))
+    struct light_state st;
+    if (load_light_state(&st) == 0) {
+        if (cmd_light(&st))
             return 1;
         say("restored lighting: effect: %d rgb: %d,%d,%d brightness: %d speed: %d\n",
-            effect, rgb[0], rgb[1], rgb[2], brightness, speed);
+            st.effect, st.rgb[0], st.rgb[1], st.rgb[2], st.brightness,
+            st.speed);
         applied = 1;
     }
 
@@ -1197,7 +1235,7 @@ static int cmd_restore(int perkey)
 /* The one read the keyboard offers: 04 f5 + 9 pages = the 576-byte
  * per-key color area (144 slots x [index, r, g, b]; slot 143 is the
  * aa 55 trailer, not a key). No effect/layer/macro reads exist. */
-static int read_perkey_area(uint8_t area[576])
+static int read_perkey_area(uint8_t area[AREA])
 {
     if (txn_begin())
         return 1;
@@ -1213,7 +1251,7 @@ static int read_perkey_area(uint8_t area[576])
 static int cmd_info(void)
 {
     /* best-effort read: the vendor app polls 04 f5 + 9 pages */
-    uint8_t area[576];
+    uint8_t area[AREA];
     if (read_perkey_area(area))
         return 1;
     say("state read (best effort, no reliable decode known):\n");
@@ -1230,8 +1268,7 @@ static int cmd_status(const char *dev)
 {
     if (dev) {
         /* a forced device must be openable, like every other command */
-        check_device_access(dev);
-        int f = open(dev, O_RDWR);
+        int f = open_dev(dev);
         if (f < 0) {
             fprintf(stderr, "cannot open %s: %s\n", dev, strerror(errno));
             return 1;
@@ -1261,21 +1298,21 @@ static int cmd_status(const char *dev)
 
     /* The keyboard cannot report the applied options (no effect, layer,
      * macro or per-key read exists), so this is what gmk67ctl last set. */
-    int e, rgb[3], random, brightness, speed, direction;
-    if (load_light_state(&e, rgb, &random, &brightness, &speed,
-                         &direction) == 0) {
-        say("effect: %s (%d)\n", effect_name_by_id(e), e);
-        const char *cn = color_name_by_rgb(rgb[0], rgb[1], rgb[2]);
-        say("color: #%02x%02x%02x", rgb[0], rgb[1], rgb[2]);
+    struct light_state st;
+    if (load_light_state(&st) == 0) {
+        say("effect: %s (%d)\n", effect_name_by_id(st.effect), st.effect);
+        const char *cn = color_name_by_rgb(st.rgb[0], st.rgb[1], st.rgb[2]);
+        say("color: #%02x%02x%02x", st.rgb[0], st.rgb[1], st.rgb[2]);
         if (cn)
             say(" (%s)", cn);
         say("%s  brightness: %d/16  speed: %d/16  direction: %d/3\n",
-            random ? "  random" : "", brightness, speed, direction);
+            st.random ? "  random" : "", st.brightness, st.speed,
+            st.direction);
     } else {
         say("effect: none set\n");
     }
 
-    int pcolors[143][3] = { 0 }, phave[143] = { 0 }, pb = 15;
+    int pcolors[NPERKEY][3] = { 0 }, phave[NPERKEY] = { 0 }, pb = 15;
     int has_base = 0, pbase[3] = { 0 };
     int nset = load_perkey(pcolors, phave, &pb, &has_base, pbase);
     if (nset > 0) {
@@ -1283,7 +1320,7 @@ static int cmd_status(const char *dev)
         if (has_base)
             say("  base: #%02x%02x%02x\n",
                 pbase[0], pbase[1], pbase[2]);
-        for (int i = 0; i < 143; i++)
+        for (int i = 0; i < NPERKEY; i++)
             if (phave[i]) {
                 const char *n = key_name_by_index(i);
                 const char *cn = color_name_by_rgb(pcolors[i][0],
@@ -1381,7 +1418,7 @@ int main(int argc, char **argv)
     // uses -q); strip it in place so the command parsers never see it.
     int w = 1;
     for (int i = 1; i < argc; i++) {
-        if (!strcmp(argv[i], "-q") || !strcmp(argv[i], "--quiet"))
+        if (is_opt(argv[i], "-q", "--quiet"))
             g_quiet = 1;
         else
             argv[w++] = argv[i];
@@ -1392,14 +1429,14 @@ int main(int argc, char **argv)
     // precede the command (light's own -d means direction).
     int i = 1;
     while (i < argc) {
-        if (!strcmp(argv[i], "-d") || !strcmp(argv[i], "--device")) {
+        if (is_opt(argv[i], "-d", "--device")) {
             if (i + 1 >= argc) {
                 fprintf(stderr, "-d needs a device path (e.g. /dev/hidraw1)\n");
                 return 1;
             }
             dev = argv[i + 1];
             i += 2;
-        } else if (!strcmp(argv[i], "-h") || !strcmp(argv[i], "--help")) {
+        } else if (is_opt(argv[i], "-h", "--help")) {
             usage();
             return 0;
         } else
@@ -1418,13 +1455,13 @@ int main(int argc, char **argv)
     // open_keyboard so help never needs the device.
     if (!strcmp(cmd, "light") && i < argc && !strcmp(argv[i], "per-key")) {
         for (int j = i; j < argc; j++)
-            if (!strcmp(argv[j], "-h") || !strcmp(argv[j], "--help")) {
+            if (is_opt(argv[j], "-h", "--help")) {
                 perkey_help();
                 return 0;
             }
     }
     for (int j = i; j < argc; j++)
-        if (!strcmp(argv[j], "-h") || !strcmp(argv[j], "--help")) {
+        if (is_opt(argv[j], "-h", "--help")) {
             cmd_help(cmd);
             return 0;
         }
@@ -1457,16 +1494,18 @@ int main(int argc, char **argv)
 
     if (!strcmp(cmd, "light") &&
         (i >= argc || strcmp(argv[i], "per-key"))) {
-        int effect = -1, rgb[3] = { 255, 255, 255 }, random = 0;
-        int brightness = 16, speed = 11, direction = 0;
+        struct light_state ls = {
+            .effect = -1, .rgb = { 255, 255, 255 }, .brightness = 16,
+            .speed = 11
+        };
         int have_color = 0, set_e = 0, set_r = 0, set_b = 0, set_s = 0,
             set_d = 0;
         while (i < argc) {
-            if (!strcmp(argv[i], "-e") || !strcmp(argv[i], "--effect")) {
+            if (is_opt(argv[i], "-e", "--effect")) {
                 const char *v = opt_value(&i, argc, argv, "-e");
                 if (isdigit((unsigned char)v[0])) {
-                    effect = atoi(v);
-                    if (effect < 0 || effect > 19) {
+                    ls.effect = atoi(v);
+                    if (ls.effect < 0 || ls.effect > 19) {
                         fprintf(stderr, "effect id out of range (0-19)\n");
                         return 1;
                     }
@@ -1480,91 +1519,89 @@ int main(int argc, char **argv)
                                 v);
                         return 1;
                     }
-                    effect = e->id;
+                    ls.effect = e->id;
                     set_e = 1;
                 }
-            } else if (!strcmp(argv[i], "-c") || !strcmp(argv[i], "--color")) {
-                if (parse_color(opt_value(&i, argc, argv, "-c"), rgb))
+            } else if (is_opt(argv[i], "-c", "--color")) {
+                if (parse_color(opt_value(&i, argc, argv, "-c"), ls.rgb))
                     return 1;
                 have_color = 1;
                 /* an explicit color wins over -r (and over the saved
                  * random flag): -c means a solid color */
-                random = 0;
+                ls.random = 0;
                 set_r = 1;
-            } else if (!strcmp(argv[i], "-r") || !strcmp(argv[i], "--random")) {
-                random = 1;
+            } else if (is_opt(argv[i], "-r", "--random")) {
+                ls.random = 1;
                 set_r = 1;
-            } else if (!strcmp(argv[i], "-b") || !strcmp(argv[i], "--brightness")) {
+            } else if (is_opt(argv[i], "-b", "--brightness")) {
                 const char *v = opt_value(&i, argc, argv, "-b");
                 if (isdigit((unsigned char)v[0])) {
-                    brightness = atoi(v);
+                    ls.brightness = atoi(v);
                     set_b = 1;
                 } else {
                     fprintf(stderr,
                             "bad brightness value '%s' (use 0-16)\n", v);
                     return 1;
                 }
-            } else if (!strcmp(argv[i], "-s") || !strcmp(argv[i], "--speed")) {
-                speed = atoi(opt_value(&i, argc, argv, "-s"));
+            } else if (is_opt(argv[i], "-s", "--speed")) {
+                ls.speed = opt_int(&i, argc, argv, "-s");
                 set_s = 1;
-            } else if (!strcmp(argv[i], "-d") ||
-                       !strcmp(argv[i], "--direction")) {
-                direction = atoi(opt_value(&i, argc, argv, "-d"));
-                if (direction < 0 || direction > 3) {
+            } else if (is_opt(argv[i], "-d", "--direction")) {
+                ls.direction = opt_int(&i, argc, argv, "-d");
+                if (ls.direction < 0 || ls.direction > 3) {
                     fprintf(stderr, "direction out of range (0-3)\n");
                     return 1;
                 }
                 set_d = 1;
             } else {
-                fprintf(stderr, "bad light option %s\n", argv[i]);
-                return 1;
+                return bad_opt(cmd, argv[i]);
             }
             i++;
         }
         /* Omitted options fall back to the last state gmk67ctl set
          * (the keyboard cannot report its own state). */
-        if (effect < 0 || !have_color || !set_r || !set_b || !set_s ||
+        if (ls.effect < 0 || !have_color || !set_r || !set_b || !set_s ||
             !set_d) {
-            int se, srgb[3], sr, sb, ss, sd;
-            if (load_light_state(&se, srgb, &sr, &sb, &ss, &sd) == 0) {
-                if (effect < 0)
-                    effect = se;
+            struct light_state st;
+            if (load_light_state(&st) == 0) {
+                if (ls.effect < 0)
+                    ls.effect = st.effect;
                 if (!have_color)
                     for (int k = 0; k < 3; k++)
-                        rgb[k] = srgb[k];
+                        ls.rgb[k] = st.rgb[k];
                 if (!set_r)
-                    random = sr;
+                    ls.random = st.random;
                 if (!set_b)
-                    brightness = sb;
+                    ls.brightness = st.brightness;
                 if (!set_s)
-                    speed = ss;
+                    ls.speed = st.speed;
                 if (!set_d)
-                    direction = sd;
+                    ls.direction = st.direction;
             }
         }
-        if (effect < 0)
-            effect = 1; /* no remembered effect: static/solid */
-        if (brightness < 0) brightness = 0;
-        if (brightness > 16) brightness = 16;
-        if (speed < 0) speed = 0;
-        if (speed > 16) speed = 16;
+        if (ls.effect < 0)
+            ls.effect = 1; /* no remembered effect: static/solid */
+        if (ls.brightness < 0) ls.brightness = 0;
+        if (ls.brightness > 16) ls.brightness = 16;
+        if (ls.speed < 0) ls.speed = 0;
+        if (ls.speed > 16) ls.speed = 16;
         /* `-b' alone (no -e/-c/-r/-s/-d) with a saved per-key state:
          * re-apply the per-key area with the new brightness. Writing a
          * normal light report would make the keyboard leave per-key
          * mode, which reads as "brightness resets my per-key lighting". */
         if (set_b && !set_e && !have_color && !set_r && !set_s &&
             !set_d) {
-            int pcolors[143][3] = { 0 }, phave[143] = { 0 };
+            int pcolors[NPERKEY][3] = { 0 }, phave[NPERKEY] = { 0 };
             int pb = 15, has_base = 0, pbase[3] = { 0 };
             if (load_perkey(pcolors, phave, &pb, &has_base, pbase) >= 0) {
-                if (cmd_perkey(pcolors, phave, brightness, pbase))
+                if (cmd_perkey(pcolors, phave, ls.brightness, pbase))
                     return 1;
-                save_perkey(pcolors, phave, brightness, pbase);
-                say("light: per-key brightness: %d\n", brightness);
+                save_perkey(pcolors, phave, ls.brightness, pbase);
+                say("light: per-key brightness: %d\n", ls.brightness);
                 return 0;
             }
         }
-        if (cmd_light(effect, rgb, random, brightness, speed, direction))
+        if (cmd_light(&ls))
             return 1;
         /* Writing a normal light report always leaves per-key mode
          * (the keyboard has a single lighting-mode selector). The per-key
@@ -1575,19 +1612,19 @@ int main(int argc, char **argv)
                 say("note: leaving per-key mode (state kept; "
                     "restore with: gmk67ctl restore --per-key)\n");
         }
-        if (effect >= 1)
-            save_light_state(effect, rgb, random, brightness, speed,
-                             direction);
+        if (ls.effect >= 1)
+            save_light_state(&ls);
         else
             clear_effect(); /* -e off: don't remember "off" */
         say("light: effect: %d rgb: %d,%d,%d random: %d brightness: %d speed: %d\n",
-            effect, rgb[0], rgb[1], rgb[2], random, brightness, speed);
+            ls.effect, ls.rgb[0], ls.rgb[1], ls.rgb[2], ls.random,
+            ls.brightness, ls.speed);
         return 0;
     }
 
     if (!strcmp(cmd, "light") && i < argc && !strcmp(argv[i], "per-key")) {
         i++; /* consume the subcommand word */
-        int colors[143][3] = { 0 }, have[143] = { 0 };
+        int colors[NPERKEY][3] = { 0 }, have[NPERKEY] = { 0 };
         int brightness = 15;
         int have_bright = 0;
         int have_base = 0;
@@ -1601,7 +1638,7 @@ int main(int argc, char **argv)
         prev_n = load_perkey(colors, have, &prev_bright, &prev_has_base,
                              prev_base);
         while (i < argc) {
-            if (!strcmp(argv[i], "-k") || !strcmp(argv[i], "--key")) {
+            if (is_opt(argv[i], "-k", "--key")) {
                 /* -k takes one or more key[,key...]=color tokens, separated
                  * by spaces and/or spread across several arguments:
                  *     gmk67ctl light per-key -k a=red b=blue
@@ -1649,9 +1686,7 @@ int main(int argc, char **argv)
                                      (int)(end - start), start);
                             int idx = key_index(key);
                             if (idx < 0) {
-                                fprintf(stderr,
-                                        "unknown key '%s' (see: gmk67ctl keys)\n",
-                                        key);
+                                unknown_key(key);
                                 return 1;
                             }
                             memcpy(colors[idx], c, sizeof c);
@@ -1681,9 +1716,8 @@ int main(int argc, char **argv)
                     have[KEYS[k].idx] = 1;
                 }
                 new_keys = 1;
-            } else if (!strcmp(argv[i], "--brightness") ||
-                       !strcmp(argv[i], "-b")) {
-                brightness = atoi(opt_value(&i, argc, argv, "--brightness"));
+            } else if (is_opt(argv[i], "-b", "--brightness")) {
+                brightness = opt_int(&i, argc, argv, "--brightness");
                 have_bright = 1;
             } else if (!strcmp(argv[i], "--base")) {
                 /* color the non-custom keys are filled with, overriding
@@ -1697,8 +1731,8 @@ int main(int argc, char **argv)
                 have_base = 1;
             }
             else {
-                fprintf(stderr, "bad per-key option %s\n", argv[i]);
-                return 1;
+                /* the subcommand is 'light per-key', but cmd is 'light' */
+                return bad_opt("per-key", argv[i]);
             }
             i++;
         }
@@ -1713,9 +1747,9 @@ int main(int argc, char **argv)
             if (prev_n > 0)
                 brightness = prev_bright;
             else {
-                int e, r[3], rand, b, s, d;
-                if (load_light_state(&e, r, &rand, &b, &s, &d) == 0)
-                    brightness = b;
+                struct light_state st;
+                if (load_light_state(&st) == 0)
+                    brightness = st.brightness;
             }
         }
         if (brightness < 0) brightness = 0;
@@ -1730,9 +1764,9 @@ int main(int argc, char **argv)
             if (prev_has_base)
                 memcpy(base, prev_base, sizeof prev_base);
             else {
-                int e, r[3], rand, b, s, d;
-                if (load_light_state(&e, r, &rand, &b, &s, &d) == 0)
-                    memcpy(base, r, sizeof r);
+                struct light_state st;
+                if (load_light_state(&st) == 0)
+                    memcpy(base, st.rgb, sizeof st.rgb);
                 else
                     base[0] = base[1] = base[2] = 255;
             }
@@ -1749,7 +1783,7 @@ int main(int argc, char **argv)
         const char *pairs[256];
         int np = 0;
         while (i < argc) {
-            if (!strcmp(argv[i], "-l") || !strcmp(argv[i], "--layer")) {
+            if (is_opt(argv[i], "-l", "--layer")) {
                 const char *v = opt_value(&i, argc, argv, "-l");
                 if (!strcasecmp(v, "fn"))
                     fn_layer = 1;
@@ -1759,12 +1793,11 @@ int main(int argc, char **argv)
                     fprintf(stderr, "-l needs top|fn\n");
                     return 1;
                 }
-            } else if (!strcmp(argv[i], "-k") || !strcmp(argv[i], "--key")) {
+            } else if (is_opt(argv[i], "-k", "--key")) {
                 if (np < 256)
                     pairs[np++] = opt_value(&i, argc, argv, "-k");
             } else {
-                fprintf(stderr, "bad remap option %s\n", argv[i]);
-                return 1;
+                return bad_opt(cmd, argv[i]);
             }
             i++;
         }
@@ -1780,37 +1813,34 @@ int main(int argc, char **argv)
     }
 
     if (!strcmp(cmd, "macro")) {
-        int slots[64] = { 0 }, delays[64] = { 0 }, nslots = 0;
+        int delays[64] = { 0 }, nslots = 0;
         const char *texts[64] = { 0 };
         while (i < argc) {
-            if (!strcmp(argv[i], "-k") || !strcmp(argv[i], "--key")) {
+            if (is_opt(argv[i], "-k", "--key")) {
                 const char *k = opt_value(&i, argc, argv, "-k");
                 if (key_index(k) < 0) {
-                    fprintf(stderr,
-                            "unknown key '%s' (see: gmk67ctl keys)\n", k);
+                    unknown_key(k);
                     return 1;
                 }
                 /* -t must follow */
                 if (i + 2 >= argc ||
-                    (strcmp(argv[i + 1], "-t") &&
-                     strcmp(argv[i + 1], "--text"))) {
+                    !is_opt(argv[i + 1], "-t", "--text")) {
                     fprintf(stderr,
                             "-k needs a following -t/--text '<text>'\n");
                     return 1;
                 }
                 if (nslots < 64) {
-                    slots[nslots] = nslots;
                     texts[nslots] = argv[i + 2];
                     delays[nslots] = 0;
                     nslots++;
                 }
                 i += 2;
-            } else if (!strcmp(argv[i], "-t") || !strcmp(argv[i], "--text")) {
+            } else if (is_opt(argv[i], "-t", "--text")) {
                 fprintf(stderr, "-t must follow -k\n");
                 return 1;
-            } else if (!strcmp(argv[i], "-d") || !strcmp(argv[i], "--delay")) {
+            } else if (is_opt(argv[i], "-d", "--delay")) {
                 if (nslots) {
-                    int d = atoi(opt_value(&i, argc, argv, "-d"));
+                    int d = opt_int(&i, argc, argv, "-d");
                     if (d < 0 || d > 65535) {
                         fprintf(stderr, "delay out of range (0-65535)\n");
                         return 1;
@@ -1824,7 +1854,7 @@ int main(int argc, char **argv)
             fprintf(stderr, "macro needs -k <key> -t '<text>'\n");
             return 1;
         }
-        if (cmd_macro(slots, texts, delays, nslots))
+        if (cmd_macro(texts, delays, nslots))
             return 1;
         say("macro: %d macro(s) written (slots 0..%d)\n", nslots,
             nslots - 1);
@@ -1838,25 +1868,25 @@ int main(int argc, char **argv)
             if (!strcmp(argv[i], "--per-key"))
                 perkey = 1;
             else {
-                fprintf(stderr, "bad reset option %s\n", argv[i]);
-                return 1;
+                return bad_opt(cmd, argv[i]);
             }
             i++;
         }
         if (perkey) {
             if (!g_quiet)
                 fprintf(stderr, "clearing per-key colors...\n");
-            uint8_t zero[576] = { 0 };
+            uint8_t zero[AREA] = { 0 };
             if (write_perkey_area(zero))
                 return 1;
             /* Exit per-key mode by re-applying the last normal lighting, so
              * the main effect/color is preserved (factory defaults if none
              * was saved) rather than being reset to factory defaults. */
-            int e = 1, rgb[3] = { 255, 255, 255 }, random = 0, brightness = 16,
-                speed = 11, direction = 0;
-            (void)load_light_state(&e, rgb, &random, &brightness, &speed,
-                                   &direction);
-            if (cmd_light(e, rgb, random, brightness, speed, direction))
+            struct light_state ls = {
+                .effect = 1, .rgb = { 255, 255, 255 }, .brightness = 16,
+                .speed = 11
+            };
+            (void)load_light_state(&ls);
+            if (cmd_light(&ls))
                 return 1;
             state_unlink("perkey");
             say("reset: saved per-key state cleared\n");
@@ -1867,8 +1897,7 @@ int main(int argc, char **argv)
 
     if (!strcmp(cmd, "full-reset")) {
         if (i < argc) {
-            fprintf(stderr, "bad full-reset option %s\n", argv[i]);
-            return 1;
+            return bad_opt(cmd, argv[i]);
         }
         /* Without a keyboard the device half is skipped, but the host-side
          * half (the saved state) still runs. A forced -d that cannot be
@@ -1896,8 +1925,7 @@ int main(int argc, char **argv)
             if (!strcmp(argv[i], "--no-per-key"))
                 perkey = 0;
             else {
-                fprintf(stderr, "bad restore option %s\n", argv[i]);
-                return 1;
+                return bad_opt(cmd, argv[i]);
             }
             i++;
         }
