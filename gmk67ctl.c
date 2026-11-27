@@ -76,14 +76,35 @@ static int state_write(const char *name, const char *val)
     state_path(path, sizeof path, name);
     const char *sl = strrchr(path, '/');
     snprintf(dir, sizeof dir, "%.*s", (int)(sl - path), path);
-    mkdir(dir, 0755); /* EEXIST is fine */
+
+    if (access(path, F_OK) != 0) {
+        /* first write: create the whole chain (mkdir alone would fail
+         * with ENOENT when a parent such as ~/.config is missing) */
+        for (char *p = dir + 1; *p; p++)
+            if (*p == '/') {
+                *p = 0;
+                mkdir(dir, 0755); /* EEXIST is fine */
+                *p = '/';
+            }
+        if (mkdir(dir, 0755) != 0 && errno != EEXIST) {
+            fprintf(stderr, "cannot create %s: %s\n",
+                    dir, strerror(errno));
+            return -1;
+        }
+    }
     int f = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    if (f < 0)
+    if (f < 0) {
+        fprintf(stderr, "cannot write %s: %s\n", path, strerror(errno));
         return -1;
+    }
     int n = (int)strlen(val);
-    int w = write(f, val, n);
+    int w = (int)write(f, val, n);
     close(f);
-    return w == n ? 0 : -1;
+    if (w != n) {
+        fprintf(stderr, "cannot write %s: %s\n", path, strerror(errno));
+        return -1;
+    }
+    return 0;
 }
 
 static int state_read(const char *name, char *buf, size_t n)
