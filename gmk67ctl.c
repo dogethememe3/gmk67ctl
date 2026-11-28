@@ -1239,9 +1239,18 @@ static int read_perkey_area(uint8_t area[AREA])
 {
     if (txn_begin())
         return 1;
-    uint8_t hdr[] = { 0x04, 0xf5, 0, 0, 0, 0, 0, 0, 9 };
-    if (send(hdr, 9))
+    /* A read request is not acknowledged with an echo: the reply to the
+     * header already carries data page 0 (the write commands all echo,
+     * but 04 f5 is a read request — probe on HFD801). So write the
+     * header directly and consume the 9 pages ourselves; send() would
+     * reject the non-echoing reply and eat page 0. */
+    uint8_t hdr[RS] = { 0 };
+    hdr[0] = 0x04;
+    hdr[1] = 0xf5;
+    hdr[8] = 9;
+    if (report_set(hdr))
         return 1;
+    usleep(30000);
     for (int i = 0; i < 9; i++)
         if (report_get(&area[i * RS]))
             return 1;
