@@ -1207,9 +1207,9 @@ static int cmd_restore(int perkey)
     if (load_light_state(&st) == 0) {
         if (cmd_light(&st))
             return 1;
-        say("restored lighting: effect: %d rgb: %d,%d,%d brightness: %d speed: %d\n",
+        say("restored lighting: effect: %d rgb: %d,%d,%d brightness: %d speed: %d direction: %d\n",
             st.effect, st.rgb[0], st.rgb[1], st.rgb[2], st.brightness,
-            st.speed);
+            st.speed, st.direction);
         applied = 1;
     }
 
@@ -1610,15 +1610,15 @@ int main(int argc, char **argv)
             char pkbuf[16];
             if (state_read("perkey", pkbuf, sizeof pkbuf) >= 0)
                 say("note: leaving per-key mode (state kept; "
-                    "restore with: gmk67ctl restore --per-key)\n");
+                    "restore with: gmk67ctl restore)\n");
         }
         if (ls.effect >= 1)
             save_light_state(&ls);
         else
             clear_effect(); /* -e off: don't remember "off" */
-        say("light: effect: %d rgb: %d,%d,%d random: %d brightness: %d speed: %d\n",
+        say("light: effect: %d rgb: %d,%d,%d random: %d brightness: %d speed: %d direction: %d\n",
             ls.effect, ls.rgb[0], ls.rgb[1], ls.rgb[2], ls.random,
-            ls.brightness, ls.speed);
+            ls.brightness, ls.speed, ls.direction);
         return 0;
     }
 
