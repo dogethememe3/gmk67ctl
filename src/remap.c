@@ -43,8 +43,9 @@ int cmd_remap(int fn_layer, const char *pairs[], int np)
             continue;
         }
         if (!strncasecmp(target, "macro:", 6)) {
-            int slot = atoi(target + 6);
-            if (slot < 0 || slot > 199) {
+            char *end;
+            long slot = strtol(target + 6, &end, 10);
+            if (end == target + 6 || *end != 0 || slot < 0 || slot > 199) {
                 fprintf(stderr, "macro slot out of range (0-199)\n");
                 return 1;
             }
