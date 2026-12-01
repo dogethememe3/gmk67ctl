@@ -10,6 +10,9 @@ HARDEN_CFLAGS  = -fstack-protector-strong -fstack-clash-protection -fcf-protecti
                 -D_FORTIFY_SOURCE=2 -fPIE \
                 -ftrivial-auto-var-init=pattern
 HARDEN_LDFLAGS = -pie -Wl,-z,relro -Wl,-z,now
+# The test binary is built with sanitizers so the unit tests catch
+# buffer overflows and undefined behavior instead of only the binary.
+TEST_CFLAGS  = -fsanitize=address,undefined
 PREFIX  ?= /usr/local
 DESTDIR ?=
 BINDIR  = $(DESTDIR)$(PREFIX)/bin
@@ -34,7 +37,7 @@ gmk67ctl: $(SRCS)
 # includes the source modules directly so their static functions are visible;
 # the hardware functions they reference are stubbed out.
 gmk67ctl-test: tests/test.c $(SRCS) $(SRCDIR)/gmk67ctl.h
-	$(CC) $(CFLAGS) $(UNINIT_CFLAGS) $(HARDEN_CFLAGS) -I$(SRCDIR) -o $@ tests/test.c
+	$(CC) $(CFLAGS) $(UNINIT_CFLAGS) $(HARDEN_CFLAGS) $(TEST_CFLAGS) -I$(SRCDIR) -o $@ tests/test.c
 
 test: gmk67ctl-test
 	./gmk67ctl-test
