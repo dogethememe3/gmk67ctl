@@ -28,8 +28,11 @@ int cmd_remap(int fn_layer, const char *pairs[], int np)
     int nmedia = 0, nmacro = 0;
     for (int p = 0; p < np; p++) {
         const char *eq = strrchr(pairs[p], '=');
-        if (!eq)
-            continue;
+        if (!eq) {
+            fprintf(stderr, "bad remap pair '%s' (need key=target)\n",
+                    pairs[p]);
+            return 1;
+        }
         char key[32];
         snprintf(key, sizeof key, "%.*s", (int)(eq - pairs[p]), pairs[p]);
         int idx = key_index(key);
