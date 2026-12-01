@@ -7,10 +7,7 @@ wired USB. No vendor software required.
 The protocol was reverse-engineered from the vendor driver's HID traffic
 ([bitten-security/zuoya-gmk67](https://github.com/bitten-security/zuoya-gmk67),
 [yasasgit/gmk67-openrgb](https://github.com/yasasgit/gmk67-openrgb)) and
-verified on hardware. Connect the keyboard by USB cable — the 2.4G dongle and
-Bluetooth do not accept these commands.
-
-Full option reference: `man gmk67ctl`.
+verified on hardware.
 
 ## Commands
 
@@ -40,6 +37,8 @@ Behavior notes:
   change. `--base` fills keys without a custom color.
 - A `remap` write replaces the whole layer table — unlisted keys return to
   their default function.
+
+Full option reference: `man gmk67ctl`.
 
 ## Examples
 
