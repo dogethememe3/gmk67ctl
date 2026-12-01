@@ -20,7 +20,7 @@ BASHDIR = $(SHARE)/bash-completion/completions
 ZSHDIR  = $(SHARE)/zsh/site-functions
 FISHDIR = $(SHARE)/fish/vendor_completions.d
 
-.PHONY: all install uninstall clean
+.PHONY: all test install uninstall clean
 
 all: gmk67ctl
 
@@ -29,6 +29,15 @@ SRCS   = $(wildcard $(SRCDIR)/*.c)
 
 gmk67ctl: $(SRCS)
 	$(CC) $(CFLAGS) $(UNINIT_CFLAGS) $(HARDEN_CFLAGS) -o $@ $(SRCS) $(LDFLAGS) $(HARDEN_LDFLAGS)
+
+# Unit tests for the pure-logic modules (no keyboard needed). The test file
+# includes the source modules directly so their static functions are visible;
+# the hardware functions they reference are stubbed out.
+gmk67ctl-test: tests/test.c $(SRCS) $(SRCDIR)/gmk67ctl.h
+	$(CC) $(CFLAGS) $(UNINIT_CFLAGS) $(HARDEN_CFLAGS) -I$(SRCDIR) -o $@ tests/test.c
+
+test: gmk67ctl-test
+	./gmk67ctl-test
 
 install: gmk67ctl gmk67ctl.1
 	install -d $(BINDIR)
