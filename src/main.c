@@ -435,11 +435,13 @@ int main(int argc, char **argv)
                             "-k needs a following -t/--text '<text>'\n");
                     return 1;
                 }
-                if (nslots < 64) {
-                    texts[nslots] = argv[i + 2];
-                    delays[nslots] = 0;
-                    nslots++;
+                if (nslots >= 64) {
+                    fprintf(stderr, "too many macros (max 64)\n");
+                    return 1;
                 }
+                texts[nslots] = argv[i + 2];
+                delays[nslots] = 0;
+                nslots++;
                 i += 2;
             } else if (is_opt(argv[i], "-t", "--text")) {
                 fprintf(stderr, "-t must follow -k\n");
