@@ -129,7 +129,7 @@ sudo make install        # installs to /usr/local/bin + man page + completions
 or directly:
 
 ```
-gcc -Wall -Os -o gmk67ctl gmk67ctl.c
+gcc -Wall -Os -o gmk67ctl src/*.c
 ```
 
 No other dependencies — it uses only libc and the `hidraw` ioctls. After

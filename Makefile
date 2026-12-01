@@ -29,8 +29,11 @@ HAVE_FISH := $(shell command -v fish 2>/dev/null)
 
 all: gmk67ctl
 
-gmk67ctl: gmk67ctl.c
-	$(CC) $(CFLAGS) $(UNINIT_CFLAGS) $(HARDEN_CFLAGS) -o $@ $< $(LDFLAGS) $(HARDEN_LDFLAGS)
+SRCDIR = src
+SRCS   = $(wildcard $(SRCDIR)/*.c)
+
+gmk67ctl: $(SRCS)
+	$(CC) $(CFLAGS) $(UNINIT_CFLAGS) $(HARDEN_CFLAGS) -o $@ $(SRCS) $(LDFLAGS) $(HARDEN_LDFLAGS)
 
 install: gmk67ctl gmk67ctl.1
 	install -d $(BINDIR)
