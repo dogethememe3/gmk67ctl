@@ -397,8 +397,11 @@ int main(int argc, char **argv)
                     return 1;
                 }
             } else if (is_opt(argv[i], "-k", "--key")) {
-                if (np < 256)
-                    pairs[np++] = opt_value(&i, argc, argv, "-k");
+                if (np >= 256) {
+                    fprintf(stderr, "too many remap pairs (max 256)\n");
+                    return 1;
+                }
+                pairs[np++] = opt_value(&i, argc, argv, "-k");
             } else {
                 return bad_opt(cmd, argv[i]);
             }
