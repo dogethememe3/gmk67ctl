@@ -19,6 +19,13 @@ static void state_path(char *buf, size_t n, const char *name)
                  home && *home ? home : "/root", name);
 }
 
+static int fail_write(const char *path, const char *tmp)
+{
+    unlink(tmp);
+    fprintf(stderr, "cannot write %s: %s\n", path, strerror(errno));
+    return -1;
+}
+
 static int state_write(const char *name, const char *val)
 {
     char path[300], dir[300];
@@ -41,18 +48,23 @@ static int state_write(const char *name, const char *val)
             return -1;
         }
     }
-    int f = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    /* Write to a temp file in the same directory, then rename it into
+     * place: an interrupted write leaves only the temp file behind, so
+     * the previous state file is never corrupted. */
+    char tmp[320];
+    snprintf(tmp, sizeof tmp, "%s.tmp%d", path, (int)getpid());
+    int f = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (f < 0) {
         fprintf(stderr, "cannot write %s: %s\n", path, strerror(errno));
         return -1;
     }
     int n = (int)strlen(val);
     int w = (int)write(f, val, n);
-    close(f);
-    if (w != n) {
-        fprintf(stderr, "cannot write %s: %s\n", path, strerror(errno));
-        return -1;
-    }
+    int c = close(f);
+    if (w != n || c != 0)
+        return fail_write(path, tmp);
+    if (rename(tmp, path) != 0)
+        return fail_write(path, tmp);
     return 0;
 }
 

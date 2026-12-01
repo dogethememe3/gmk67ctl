@@ -260,6 +260,11 @@ static void test_perkey_roundtrip(void)
     TEST(have2[39] == 1 && c2[39][0] == 0 && c2[39][1] == 255 &&
          c2[39][2] == 0);
     TEST(have2[57] == 0);
+
+    /* save leaves no temp file behind (atomic write) */
+    char p[320];
+    snprintf(p, sizeof p, STATE_DIR "/gmk67ctl/perkey.tmp%d", (int)getpid());
+    TEST(access(p, F_OK) != 0);
 }
 
 static void test_perkey_edge_cases(void)
@@ -292,6 +297,50 @@ static void test_perkey_edge_cases(void)
     TEST(has_base == 1 && base[0] == 1 && base[1] == 2 && base[2] == 3);
     TEST(have[56] == 1 && colors[56][0] == 4 && colors[56][1] == 5 &&
          colors[56][2] == 6);
+
+    /* empty file: nothing set, defaults apply */
+    f = fopen(STATE_DIR "/gmk67ctl/perkey", "w");
+    if (f)
+        fclose(f);
+    memset(colors, 0, sizeof colors);
+    memset(have, 0, sizeof have);
+    TEST(load_perkey(colors, have, &brightness, &has_base, base) == 0);
+    TEST(brightness == 15 && has_base == 0);
+
+    /* malformed lines are skipped, valid ones still load */
+    f = fopen(STATE_DIR "/gmk67ctl/perkey", "w");
+    if (f) {
+        fprintf(f, "garbage\n56 4 5\nbrightness 9\nbase 1 2\n56 7 8 9\n");
+        fclose(f);
+    }
+    memset(colors, 0, sizeof colors);
+    memset(have, 0, sizeof have);
+    TEST(load_perkey(colors, have, &brightness, &has_base, base) == 1);
+    TEST(brightness == 9 && has_base == 0);
+    TEST(have[56] == 1 && colors[56][0] == 7 && colors[56][1] == 8 &&
+         colors[56][2] == 9);
+}
+
+static void test_perkey_all_keys(void)
+{
+    /* Saving all keys is the worst-case file size; it used to overflow
+     * the old 2048-byte buffer in save_perkey. */
+    int colors[NPERKEY][3] = { 0 }, have[NPERKEY] = { 0 };
+    for (int i = 0; i < NPERKEY; i++) {
+        colors[i][0] = 2147483647;
+        colors[i][1] = 2147483647;
+        colors[i][2] = 2147483647;
+        have[i] = 1;
+    }
+    int base[3] = { 0, 0, 0 };
+    TEST(save_perkey(colors, have, 15, base) == 0);
+
+    int c2[NPERKEY][3] = { 0 }, have2[NPERKEY] = { 0 };
+    int pb = 15, has_base = 0, base2[3] = { 0 };
+    TEST(load_perkey(c2, have2, &pb, &has_base, base2) == NPERKEY);
+    for (int i = 0; i < NPERKEY; i++)
+        TEST(have2[i] == 1 && c2[i][0] == 2147483647 &&
+             c2[i][1] == 2147483647 && c2[i][2] == 2147483647);
 }
 
 static void test_light_state(void)
@@ -359,6 +408,7 @@ int main(void)
     test_build_macro_area();
     test_perkey_roundtrip();
     test_perkey_edge_cases();
+    test_perkey_all_keys();
     test_light_state();
     test_is_command();
 
