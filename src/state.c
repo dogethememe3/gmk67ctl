@@ -8,7 +8,7 @@
 #include <unistd.h>
 #include <sys/stat.h>
 
-static void state_path(char *buf, size_t n, const char *name)
+void state_path(char *buf, size_t n, const char *name)
 {
     const char *xdg = getenv("XDG_CONFIG_HOME");
     const char *home = getenv("HOME");
@@ -26,7 +26,7 @@ static int fail_write(const char *path, const char *tmp)
     return -1;
 }
 
-static int state_write(const char *name, const char *val)
+int state_write(const char *name, const char *val)
 {
     char path[300], dir[300];
     state_path(path, sizeof path, name);

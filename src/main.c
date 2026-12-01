@@ -45,6 +45,9 @@ int main(int argc, char **argv)
         } else
             break;
     }
+    config_load();
+    if (!dev && config()->have_device)
+        dev = config()->device;
     if (i >= argc)
         return cmd_status(dev); /* no command: show status */
     const char *cmd = argv[i++];
@@ -162,7 +165,8 @@ int main(int argc, char **argv)
             i++;
         }
         /* Omitted options fall back to the last state gmk67ctl set
-         * (the keyboard cannot report its own state). */
+         * (the keyboard cannot report its own state), then to the
+         * config file, then to the factory defaults. */
         if (ls.effect < 0 || !have_color || !set_r || !set_b || !set_s ||
             !set_d) {
             struct light_state st;
@@ -181,6 +185,20 @@ int main(int argc, char **argv)
                 if (!set_d)
                     ls.direction = st.direction;
             }
+            const struct config *cfg = config();
+            if (ls.effect < 0 && cfg->have_effect)
+                ls.effect = cfg->effect;
+            if (!have_color && cfg->have_color)
+                for (int k = 0; k < 3; k++)
+                    ls.rgb[k] = cfg->rgb[k];
+            if (!set_r && cfg->have_random)
+                ls.random = cfg->random;
+            if (!set_b && cfg->have_brightness)
+                ls.brightness = cfg->brightness;
+            if (!set_s && cfg->have_speed)
+                ls.speed = cfg->speed;
+            if (!set_d && cfg->have_direction)
+                ls.direction = cfg->direction;
         }
         if (ls.effect < 0)
             ls.effect = 1; /* no remembered effect: static/solid */

@@ -35,6 +35,22 @@ struct found_dev {
     char product[64];
     int iface;
 };
+struct config {
+    int have_device;
+    char device[64];
+    int have_effect;
+    int effect;
+    int have_color;
+    int rgb[3];
+    int have_random;
+    int random;
+    int have_brightness;
+    int brightness;
+    int have_speed;
+    int speed;
+    int have_direction;
+    int direction;
+};
 struct effect_def { const char *name; int id; };
 struct usage_def { const char *name; int usage; int media; };
 struct color_def { const char *name; int rgb[3]; };
@@ -82,9 +98,16 @@ int save_perkey(const int colors[NPERKEY][3], const int have[NPERKEY],
                 int brightness, const int base_rgb[3]);
 int load_perkey(int colors[NPERKEY][3], int have[NPERKEY], int *brightness,
                 int *has_base, int base_rgb[3]);
+int state_write(const char *name, const char *val);
+void state_path(char *buf, size_t n, const char *name);
 int state_read(const char *name, char *buf, size_t n);
 void state_unlink(const char *name);
 void state_rmdir(void);
+
+/* configuration (config.c): defaults read from
+ * $XDG_CONFIG_HOME/gmk67ctl/config (KEY=VALUE lines) */
+int config_load(void);
+const struct config *config(void);
 
 /* tables + lookups + color parsing (data.c) */
 int key_index(const char *name);

@@ -38,6 +38,33 @@ Behavior notes:
 
 Full option reference: `man gmk67ctl`.
 
+## Configuration
+
+`~/.config/gmk67ctl/config` (KEY=VALUE lines, `#` comments) holds the
+default values. They apply when an option is omitted and no saved state
+exists: command line > saved state > config > factory defaults. The file
+is created with a commented-out template on the first run.
+
+| Key          | Meaning                                  |
+|--------------|------------------------------------------|
+| `device`     | device to open (same as `-d`)            |
+| `effect`     | default effect (name or id 0-19)         |
+| `color`      | default color (name, #RRGGBB, R,G,B)     |
+| `random`     | default for `-r` (0 or 1)                |
+| `brightness` | default for `-b` (0-16)                  |
+| `speed`      | default for `-s` (0-16)                  |
+| `direction`  | default for `-d` (0-3)                   |
+
+Example:
+
+    # ~/.config/gmk67ctl/config
+    device = /dev/hidraw5
+    effect = breath
+    color = #dbaa52
+    brightness = 3
+    speed = 1
+    direction = 1
+
 ## Examples
 
     # lighting

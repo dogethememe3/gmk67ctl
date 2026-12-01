@@ -248,9 +248,11 @@ and
 .BR FILES ).
 Options omitted from a
 .B light
-call reuse the remembered values; factory defaults apply when no state
-file exists. Remap and macro settings are not tracked (they replace the
-whole table/area on the device).
+call reuse the remembered values, then the defaults from the config
+file (see
+.BR CONFIGURATION
+); factory defaults apply when neither exists. Remap and macro settings
+are not tracked (they replace the whole table/area on the device).
 Changes made with the keyboard's own Fn keys are not visible to
 gmk67ctl: the state files go stale, and a later
 .B light
@@ -261,6 +263,58 @@ changes with gmk67ctl.
 The two status LEDs next to Fn and the rotary knob are not addressable.
 .IP \(bu 2
 The USB polling rate (1000 Hz) cannot be changed.
+.SH CONFIGURATION
+If the file
+.I ~/.config/gmk67ctl/config
+exists (or
+.I $XDG_CONFIG_HOME/gmk67ctl/config
+when that variable is set), it is read on every run. It is plain
+KEY=VALUE lines, with optional
+.I #
+comments and blank lines. The file is created with a commented-out
+template on the first run. Values are defaults: they fill in options the
+user omits when no saved state exists. Precedence is command line, then
+saved state, then this file, then the built-in factory defaults.
+.TP
+.I device
+Path of the device to open (same as
+.B -d / --device
+); used by every command that opens the keyboard when
+.B -d
+is not given.
+.TP
+.I effect
+Default effect for
+.B light
+: a name (see
+.B gmk67ctl effects
+) or an id (0-19).
+.TP
+.I color
+Default color for
+.B light
+: a name,
+.B #RRGGBB,
+or
+.B R,G,B.
+.TP
+.I random
+0 or 1, the default for
+.B -r / --random.
+.TP
+.I brightness
+0-16, the default for
+.B -b / --brightness.
+.TP
+.I speed
+0-16, the default for
+.B -s / --speed.
+.TP
+.I direction
+0-3, the default for
+.B -d / --direction
+.
+Unknown keys are reported on stderr.
 .SH FILES
 .TP
 .I /dev/hidrawN

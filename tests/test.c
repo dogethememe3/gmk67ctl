@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <sys/stat.h>
 
 /* stubs for the hardware functions referenced by the included modules */
 int send(const uint8_t payload[], int len)
@@ -27,6 +28,7 @@ int send_pages(uint8_t cmd, const uint8_t area[AREA])
 #include "../src/data.c"
 #include "../src/macro.c"
 #include "../src/state.c"
+#include "../src/config.c"
 #include "../src/help.c"
 
 /* ---- harness ---- */
@@ -228,6 +230,8 @@ static void state_cleanup(void)
     unlink(p);
     snprintf(p, sizeof p, STATE_DIR "/gmk67ctl/effect");
     unlink(p);
+    snprintf(p, sizeof p, STATE_DIR "/gmk67ctl/config");
+    unlink(p);
     rmdir(STATE_DIR "/gmk67ctl");
     rmdir(STATE_DIR);
 }
@@ -343,6 +347,77 @@ static void test_perkey_all_keys(void)
              c2[i][1] == 2147483647 && c2[i][2] == 2147483647);
 }
 
+static void test_config(void)
+{
+    /* no config file: a template is created, everything unset */
+    unlink(STATE_DIR "/gmk67ctl/config");
+    config_load();
+    const struct config *c = config();
+    TEST(access(STATE_DIR "/gmk67ctl/config", F_OK) == 0);
+    TEST(!c->have_device && !c->have_effect && !c->have_color &&
+         !c->have_random && !c->have_brightness && !c->have_speed &&
+         !c->have_direction);
+
+    /* all keys, with comments, blank lines and surrounding whitespace */
+    FILE *f = fopen(STATE_DIR "/gmk67ctl/config", "w");
+    if (f) {
+        fprintf(f,
+                "# comment line\n"
+                "\n"
+                "  device  =  /dev/hidraw5  \n"
+                "effect = breath\n"
+                "color = #dbaa52\n"
+                "random = 1\n"
+                "brightness = 3\n"
+                "speed = 1\n"
+                "direction = 2\n");
+        fclose(f);
+    }
+    config_load();
+    c = config();
+    TEST(c->have_device && strcmp(c->device, "/dev/hidraw5") == 0);
+    TEST(c->have_effect && c->effect == 7); /* breath */
+    TEST(c->have_color && c->rgb[0] == 0xdb && c->rgb[1] == 0xaa &&
+         c->rgb[2] == 0x52);
+    TEST(c->have_random && c->random == 1);
+    TEST(c->have_brightness && c->brightness == 3);
+    TEST(c->have_speed && c->speed == 1);
+    TEST(c->have_direction && c->direction == 2);
+
+    /* effect by id, color by name; out-of-range and unknown values are
+     * rejected (earlier valid values keep their meaning), malformed and
+     * unknown lines are ignored */
+    f = fopen(STATE_DIR "/gmk67ctl/config", "w");
+    if (f) {
+        fprintf(f,
+                "effect = 12\n"
+                "color = red\n"
+                "random = 1\n"
+                "brightness = 8\n"
+                "speed = 4\n"
+                "direction = 0\n"
+                "garbage\n"
+                "brightness = 99\n"
+                "speed = 17\n"
+                "direction = 5\n"
+                "effect = 99\n"
+                "color = zzz\n"
+                "random = 2\n"
+                "nope = 1\n");
+        fclose(f);
+    }
+    config_load();
+    c = config();
+    TEST(c->have_effect && c->effect == 12);
+    TEST(c->have_color && c->rgb[0] == 255 && c->rgb[1] == 0 &&
+         c->rgb[2] == 0);
+    TEST(c->have_random && c->random == 1);
+    TEST(c->have_brightness && c->brightness == 8);
+    TEST(c->have_speed && c->speed == 4);
+    TEST(c->have_direction && c->direction == 0);
+    TEST(!c->have_device);
+}
+
 static void test_light_state(void)
 {
     struct light_state st = {
@@ -409,6 +484,7 @@ int main(void)
     test_perkey_roundtrip();
     test_perkey_edge_cases();
     test_perkey_all_keys();
+    test_config();
     test_light_state();
     test_is_command();
 
