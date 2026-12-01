@@ -15,11 +15,6 @@
 
 /* ---------------- device discovery ---------------- */
 
-struct found_dev {
-    char path[64];
-    char product[64];
-    int iface;
-};
 struct found_dev g_devs[16];
 int g_ndevs = 0;
 
