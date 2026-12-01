@@ -140,6 +140,134 @@ int config_load(void)
     return 0;
 }
 
+/* The key of a config line (the text before '=', with surrounding
+ * whitespace stripped), or NULL if the line is not a key line (comment,
+ * blank, or missing '='). */
+static const char *line_key(const char *line, size_t *klen)
+{
+    const char *p = line;
+    while (*p && isspace((unsigned char)*p))
+        p++;
+    if (*p == '#')
+        return NULL; /* comment: preserved as-is, never a key */
+    while (*p && isspace((unsigned char)*p))
+        p++;
+    const char *eq = strchr(p, '=');
+    if (!eq)
+        return NULL;
+    *klen = (size_t)(eq - p);
+    while (*klen > 0 && isspace((unsigned char)p[*klen - 1]))
+        (*klen)--;
+    return p;
+}
+
+/* Save the set keys to the config file. Lines for keys that are not saved
+ * (including comments) are preserved; existing lines for saved keys are
+ * replaced, new keys are appended. Returns the number of keys written, or
+ * -1 on failure. */
+int config_save(const struct config *cfg)
+{
+    struct kv {
+        const char *key;
+        const char *value;
+        int done;
+    };
+    struct kv kv[6] = { 0 };
+    int nkv = 0;
+    char b[32], s[32], d[32];
+
+    if (cfg->have_effect) {
+        kv[nkv].key = "effect";
+        kv[nkv].value = cfg->effect_str;
+        nkv++;
+    }
+    if (cfg->have_color) {
+        kv[nkv].key = "color";
+        kv[nkv].value = cfg->color_str;
+        nkv++;
+    }
+    if (cfg->have_random) {
+        kv[nkv].key = "random";
+        kv[nkv].value = "1";
+        nkv++;
+    }
+    if (cfg->have_brightness) {
+        snprintf(b, sizeof b, "%d", cfg->brightness);
+        kv[nkv].key = "brightness";
+        kv[nkv].value = b;
+        nkv++;
+    }
+    if (cfg->have_speed) {
+        snprintf(s, sizeof s, "%d", cfg->speed);
+        kv[nkv].key = "speed";
+        kv[nkv].value = s;
+        nkv++;
+    }
+    if (cfg->have_direction) {
+        snprintf(d, sizeof d, "%d", cfg->direction);
+        kv[nkv].key = "direction";
+        kv[nkv].value = d;
+        nkv++;
+    }
+    if (!nkv)
+        return 0;
+
+    char path[300];
+    state_path(path, sizeof path, "config");
+    char content[STATE_MAX] = { 0 };
+    int pos = 0;
+    FILE *f = fopen(path, "r");
+    if (f) {
+        char line[1024];
+        while (fgets(line, sizeof line, f)) {
+            size_t klen;
+            const char *key = line_key(line, &klen);
+            int replaced = 0;
+            if (key)
+                for (int k = 0; k < nkv; k++)
+                    if (!kv[k].done && klen == strlen(kv[k].key) &&
+                        !strncmp(key, kv[k].key, klen)) {
+                        kv[k].done = 1;
+                        int w = snprintf(content + pos, sizeof content - pos,
+                                         "%s = %s\n", kv[k].key, kv[k].value);
+                        if (w < 0 || (size_t)w >= sizeof content - (size_t)pos)
+                            goto too_big;
+                        pos += w;
+                        replaced = 1;
+                        break;
+                    }
+            if (!replaced) {
+                int w = snprintf(content + pos, sizeof content - pos, "%s", line);
+                if (w < 0 || (size_t)w >= sizeof content - (size_t)pos)
+                    goto too_big;
+                pos += w;
+            }
+        }
+        fclose(f);
+    }
+    for (int k = 0; k < nkv; k++) {
+        if (kv[k].done)
+            continue;
+        if (pos > 0 && content[pos - 1] != '\n') {
+            if (pos + 1 >= (int)sizeof content)
+                goto too_big;
+            content[pos++] = '\n';
+        }
+        int w = snprintf(content + pos, sizeof content - pos,
+                         "%s = %s\n", kv[k].key, kv[k].value);
+        if (w < 0 || (size_t)w >= sizeof content - (size_t)pos)
+            goto too_big;
+        pos += w;
+    }
+    if (state_write("config", content))
+        return -1;
+    return nkv;
+
+too_big:
+    fprintf(stderr, "config: file too large to update\n");
+    return -1;
+}
+
 const struct config *config(void)
 {
     return &g_config;

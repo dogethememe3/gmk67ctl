@@ -418,6 +418,63 @@ static void test_config(void)
     TEST(!c->have_device);
 }
 
+static void test_config_save(void)
+{
+    char buf[1024];
+
+    /* save into a missing file: keys are written */
+    unlink(STATE_DIR "/gmk67ctl/config");
+    config_load();
+    struct config s = { 0 };
+    s.have_effect = 1;
+    snprintf(s.effect_str, sizeof s.effect_str, "%s", "breath");
+    s.have_brightness = 1;
+    s.brightness = 3;
+    TEST(config_save(&s) == 2);
+    TEST(state_read("config", buf, sizeof buf) >= 0);
+    TEST(strstr(buf, "effect = breath\n") != NULL);
+    TEST(strstr(buf, "brightness = 3\n") != NULL);
+
+    /* saving again replaces the existing lines, keeps the others */
+    FILE *f = fopen(STATE_DIR "/gmk67ctl/config", "w");
+    if (f) {
+        fprintf(f, "# comment\neffect = static\nspeed = 11\n# effect = old\n");
+        fclose(f);
+    }
+    s = (struct config){ 0 };
+    s.have_effect = 1;
+    snprintf(s.effect_str, sizeof s.effect_str, "%s", "rotating");
+    s.have_speed = 1;
+    s.speed = 5;
+    TEST(config_save(&s) == 2);
+    TEST(state_read("config", buf, sizeof buf) >= 0);
+    TEST(strstr(buf, "effect = rotating\n") != NULL);
+    TEST(strstr(buf, "speed = 5\n") != NULL);
+    TEST(strstr(buf, "# comment\n") != NULL);
+    TEST(strstr(buf, "# effect = old\n") != NULL);
+    TEST(strstr(buf, "effect = static") == NULL);
+
+    /* a new key is appended; a file without a trailing newline is kept
+     * intact */
+    f = fopen(STATE_DIR "/gmk67ctl/config", "w");
+    if (f) {
+        fprintf(f, "speed = 11");
+        fclose(f);
+    }
+    s = (struct config){ 0 };
+    s.have_effect = 1;
+    snprintf(s.effect_str, sizeof s.effect_str, "%s", "breath");
+    TEST(config_save(&s) == 1);
+    TEST(state_read("config", buf, sizeof buf) >= 0);
+    TEST(strstr(buf, "speed = 11\neffect = breath\n") != NULL);
+
+    /* nothing set: nothing is written */
+    s = (struct config){ 0 };
+    TEST(config_save(&s) == 0);
+    TEST(state_read("config", buf, sizeof buf) >= 0);
+    TEST(strstr(buf, "effect = breath\n") != NULL);
+}
+
 static void test_light_state(void)
 {
     struct light_state st = {
@@ -485,6 +542,7 @@ int main(void)
     test_perkey_edge_cases();
     test_perkey_all_keys();
     test_config();
+    test_config_save();
     test_light_state();
     test_is_command();
 

@@ -40,8 +40,10 @@ struct config {
     char device[64];
     int have_effect;
     int effect;
+    char effect_str[64]; /* raw CLI value, for --save */
     int have_color;
     int rgb[3];
+    char color_str[64]; /* raw CLI value, for --save */
     int have_random;
     int random;
     int have_brightness;
@@ -107,6 +109,7 @@ void state_rmdir(void);
 /* configuration (config.c): defaults read from
  * $XDG_CONFIG_HOME/gmk67ctl/config (KEY=VALUE lines) */
 int config_load(void);
+int config_save(const struct config *cfg);
 const struct config *config(void);
 
 /* tables + lookups + color parsing (data.c) */

@@ -44,6 +44,7 @@ Full option reference: `man gmk67ctl`.
 default values. They apply when an option is omitted and no saved state
 exists: command line > saved state > config > factory defaults. The file
 is created with a commented-out template on the first run.
+`gmk67ctl light --save` writes the options given on that run to the file.
 
 | Key          | Meaning                                  |
 |--------------|------------------------------------------|

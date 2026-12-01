@@ -13,6 +13,43 @@
  * reply echoes the command). Wired USB only.
  */
 
+/* Save the options given on the command line to the config file (only the
+ * keys that were actually given; the other keys are left untouched).
+ * Returns the number of keys written, or -1 on failure. */
+static int save_cli_config(const char *cli_effect, const char *cli_color,
+                           int set_e, int have_color, int set_random,
+                           int set_b, int set_s, int set_d,
+                           const struct light_state *ls)
+{
+    struct config s = { 0 };
+    if (set_e) {
+        s.have_effect = 1;
+        snprintf(s.effect_str, sizeof s.effect_str, "%s", cli_effect);
+    }
+    if (have_color) {
+        s.have_color = 1;
+        snprintf(s.color_str, sizeof s.color_str, "%s", cli_color);
+    }
+    /* -c overrides -r, so saving random only makes sense without -c */
+    if (set_random && !have_color) {
+        s.have_random = 1;
+        s.random = 1;
+    }
+    if (set_b) {
+        s.have_brightness = 1;
+        s.brightness = ls->brightness;
+    }
+    if (set_s) {
+        s.have_speed = 1;
+        s.speed = ls->speed;
+    }
+    if (set_d) {
+        s.have_direction = 1;
+        s.direction = ls->direction;
+    }
+    return config_save(&s);
+}
+
 int main(int argc, char **argv)
 {
     const char *dev = NULL;
@@ -106,6 +143,8 @@ int main(int argc, char **argv)
         };
         int have_color = 0, set_e = 0, set_r = 0, set_b = 0, set_s = 0,
             set_d = 0;
+        int save = 0, set_random = 0;
+        char cli_effect[64] = { 0 }, cli_color[64] = { 0 };
         while (i < argc) {
             if (is_opt(argv[i], "-e", "--effect")) {
                 const char *v = opt_value(&i, argc, argv, "-e");
@@ -128,17 +167,23 @@ int main(int argc, char **argv)
                     ls.effect = e->id;
                     set_e = 1;
                 }
+                snprintf(cli_effect, sizeof cli_effect, "%s", v);
             } else if (is_opt(argv[i], "-c", "--color")) {
-                if (parse_color(opt_value(&i, argc, argv, "-c"), ls.rgb))
+                const char *v = opt_value(&i, argc, argv, "-c");
+                if (parse_color(v, ls.rgb))
                     return 1;
                 have_color = 1;
                 /* an explicit color wins over -r (and over the saved
                  * random flag): -c means a solid color */
                 ls.random = 0;
                 set_r = 1;
+                snprintf(cli_color, sizeof cli_color, "%s", v);
             } else if (is_opt(argv[i], "-r", "--random")) {
                 ls.random = 1;
                 set_r = 1;
+                set_random = 1;
+            } else if (!strcmp(argv[i], "--save")) {
+                save = 1;
             } else if (is_opt(argv[i], "-b", "--brightness")) {
                 const char *v = opt_value(&i, argc, argv, "-b");
                 if (isdigit((unsigned char)v[0])) {
@@ -219,6 +264,10 @@ int main(int argc, char **argv)
                     return 1;
                 if (save_perkey(pcolors, phave, ls.brightness, pbase))
                     return 1;
+                if (save && save_cli_config(cli_effect, cli_color, set_e,
+                                            have_color, set_random, set_b,
+                                            set_s, set_d, &ls) < 0)
+                    return 1;
                 say("light: per-key brightness: %d\n", ls.brightness);
                 return 0;
             }
@@ -238,6 +287,14 @@ int main(int argc, char **argv)
             save_light_state(&ls);
         else
             clear_effect(); /* -e off: don't remember "off" */
+        if (save) {
+            int n = save_cli_config(cli_effect, cli_color, set_e, have_color,
+                                    set_random, set_b, set_s, set_d, &ls);
+            if (n < 0)
+                return 1;
+            if (!n)
+                say("config: nothing to save\n");
+        }
         say("light: effect: %d rgb: %d,%d,%d random: %d brightness: %d speed: %d direction: %d\n",
             ls.effect, ls.rgb[0], ls.rgb[1], ls.rgb[2], ls.random,
             ls.brightness, ls.speed, ls.direction);

@@ -50,7 +50,7 @@ and
 .B info
 Request a state read (best effort; no reliable decode is known).
 .TP
-.BI light " [ \-e | \-\-effect " effect " ] [ \-c | \-\-color " R,G,B|#RRGGBB|name " ] [ \-r | \-\-random ] [ \-b | \-\-brightness " 0\-16 " ] [ \-s | \-\-speed " 0\-16 " ] [ \-d | \-\-direction " 0\-3 " ] [ \-h | \-\-help ]
+.BI light " [ \-e | \-\-effect " effect " ] [ \-c | \-\-color " R,G,B|#RRGGBB|name " ] [ \-r | \-\-random ] [ \-b | \-\-brightness " 0\-16 " ] [ \-s | \-\-speed " 0\-16 " ] [ \-d | \-\-direction " 0\-3 " ] [ \-\-save ] [ \-h | \-\-help ]
 Set the lighting.
 .BI \-c , \-\-color
 sets the color: a preset name
@@ -67,6 +67,11 @@ sets brightness (0\-16; 0 turns the light off),
 sets speed (0\-16; 0 freezes the animation),
 .BI \-d , \-\-direction
 sets direction (0\-3).
+.B \-\-save
+saves the options given on this run to the config file (see
+.BR CONFIGURATION
+); only the given options are written, the other keys are left
+untouched.
 Any omitted option keeps the last value set by gmk67ctl (see NOTES);
 factory defaults (static, 255,255,255) apply when nothing was set yet.
 With a saved per-key state,
