@@ -21,12 +21,12 @@ static const char CONFIG_TEMPLATE[] =
     "# exists: command line > saved state > this file > factory defaults.\n"
     "#\n"
     "# device = /dev/hidraw5\n"
-    "# effect = breath\n"
-    "# color = #dbaa52\n"
+    "# effect = static\n"
+    "# color = white\n"
     "# random = 0\n"
-    "# brightness = 3\n"
-    "# speed = 1\n"
-    "# direction = 1\n";
+    "# brightness = 16\n"
+    "# speed = 11\n"
+    "# direction = 0\n";
 
 int config_load(void)
 {
