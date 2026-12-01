@@ -131,15 +131,24 @@ int save_perkey(const int colors[NPERKEY][3], const int have[NPERKEY],
     /* Sized for the worst case a state file can produce: header + 143 lines
      * of "142 2147483647 2147483647 2147483647" (~5.4k).  The previous
      * 2048-byte buffer overflowed once pos reached sizeof val, because
-     * sizeof val - pos then wrapped to a huge size_t. */
+     * sizeof val - pos then wrapped to a huge size_t; each append below
+     * checks the return value so a truncation can never wrap again. */
     char val[STATE_MAX];
     int pos = snprintf(val, sizeof val, "brightness %d\n", brightness);
+    if (pos < 0 || (size_t)pos >= sizeof val)
+        return -1;
     pos += snprintf(val + pos, sizeof val - pos, "base %d %d %d\n",
                     base_rgb[0], base_rgb[1], base_rgb[2]);
+    if (pos < 0 || (size_t)pos >= sizeof val)
+        return -1;
     for (int i = 0; i < NPERKEY; i++)
-        if (have[i])
-            pos += snprintf(val + pos, sizeof val - pos, "%d %d %d %d\n",
-                            i, colors[i][0], colors[i][1], colors[i][2]);
+        if (have[i]) {
+            int w = snprintf(val + pos, sizeof val - pos, "%d %d %d %d\n",
+                             i, colors[i][0], colors[i][1], colors[i][2]);
+            if (w < 0 || (size_t)w >= sizeof val - (size_t)pos)
+                return -1; /* truncated: buffer too small */
+            pos += w;
+        }
     return state_write("perkey", val);
 }
 

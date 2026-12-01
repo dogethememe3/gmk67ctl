@@ -199,7 +199,8 @@ int main(int argc, char **argv)
             if (load_perkey(pcolors, phave, &pb, &has_base, pbase) >= 0) {
                 if (cmd_perkey(pcolors, phave, ls.brightness, pbase))
                     return 1;
-                save_perkey(pcolors, phave, ls.brightness, pbase);
+                if (save_perkey(pcolors, phave, ls.brightness, pbase))
+                    return 1;
                 say("light: per-key brightness: %d\n", ls.brightness);
                 return 0;
             }
@@ -376,7 +377,8 @@ int main(int argc, char **argv)
         }
         if (cmd_perkey(colors, have, brightness, base))
             return 1;
-        save_perkey(colors, have, brightness, base);
+        if (save_perkey(colors, have, brightness, base))
+            return 1;
         say("per-key: saved and switched to per-key mode\n");
         return 0;
     }
