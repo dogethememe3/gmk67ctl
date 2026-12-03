@@ -69,22 +69,23 @@ int config_load(void)
             continue;
 
         if (!strcmp(key, "device")) {
-            if (strlen(val) < sizeof g_config.device) {
-                strcpy(g_config.device, val);
+            int w = snprintf(g_config.device, sizeof g_config.device,
+                             "%s", val);
+            if (w < 0 || (size_t)w >= sizeof g_config.device)
+                err("config: 'device' value too long\n");
+            else
                 g_config.have_device = 1;
-            } else
-                fprintf(stderr, "config: 'device' value too long\n");
         } else if (!strcmp(key, "effect")) {
             int e;
             if (parse_effect(val, &e))
-                fprintf(stderr, "config: unknown effect '%s'\n", val);
+                err("config: unknown effect '%s'\n", val);
             else {
                 g_config.effect = e;
                 g_config.have_effect = 1;
             }
         } else if (!strcmp(key, "color")) {
             if (parse_color(val, g_config.rgb))
-                fprintf(stderr, "config: bad color '%s'\n", val);
+                err("config: bad color '%s'\n", val);
             else
                 g_config.have_color = 1;
         } else if (!strcmp(key, "random")) {
@@ -92,13 +93,13 @@ int config_load(void)
                 g_config.random = val[0] - '0';
                 g_config.have_random = 1;
             } else
-                fprintf(stderr, "config: random must be 0 or 1\n");
+                err("config: random must be 0 or 1\n");
         } else if (!strcmp(key, "brightness")) {
             int b;
             if (parse_int(val, &b))
-                fprintf(stderr, "config: brightness must be 0-16\n");
+                err("config: brightness must be 0-16\n");
             else if (b < 0 || b > 16)
-                fprintf(stderr, "config: brightness out of range (0-16)\n");
+                err("config: brightness out of range (0-16)\n");
             else {
                 g_config.brightness = b;
                 g_config.have_brightness = 1;
@@ -106,9 +107,9 @@ int config_load(void)
         } else if (!strcmp(key, "speed")) {
             int s;
             if (parse_int(val, &s))
-                fprintf(stderr, "config: speed must be 0-16\n");
+                err("config: speed must be 0-16\n");
             else if (s < 0 || s > 16)
-                fprintf(stderr, "config: speed out of range (0-16)\n");
+                err("config: speed out of range (0-16)\n");
             else {
                 g_config.speed = s;
                 g_config.have_speed = 1;
@@ -116,15 +117,15 @@ int config_load(void)
         } else if (!strcmp(key, "direction")) {
             int d;
             if (parse_int(val, &d))
-                fprintf(stderr, "config: direction must be 0-3\n");
+                err("config: direction must be 0-3\n");
             else if (d < 0 || d > 3)
-                fprintf(stderr, "config: direction out of range (0-3)\n");
+                err("config: direction out of range (0-3)\n");
             else {
                 g_config.direction = d;
                 g_config.have_direction = 1;
             }
         } else {
-            fprintf(stderr, "config: unknown key '%s'\n", key);
+            err("config: unknown key '%s'\n", key);
         }
     }
     fclose(f);
@@ -228,7 +229,8 @@ int config_save(const struct config *cfg)
                         break;
                     }
             if (!replaced) {
-                int w = snprintf(content + pos, sizeof content - pos, "%s", line);
+                int w = snprintf(content + pos, sizeof content - pos,
+                                 "%s", line);
                 if (w < 0 || (size_t)w >= sizeof content - (size_t)pos)
                     goto too_big;
                 pos += w;
@@ -255,7 +257,7 @@ int config_save(const struct config *cfg)
     return nkv;
 
 too_big:
-    fprintf(stderr, "config: file too large to update\n");
+    err("config: file too large to update\n");
     return -1;
 }
 
