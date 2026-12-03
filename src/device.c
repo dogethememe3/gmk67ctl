@@ -56,6 +56,8 @@ static int usb_iface_of(const char *hidraw_name)
     char b[8] = { 0 };
     int n = read(f, b, sizeof b - 1);
     close(f);
+    if (n > 0 && b[n - 1] == '\n')
+        b[n - 1] = 0;
     int v;
     if (n > 0 && parse_int(b, &v) == 0)
         return v;
