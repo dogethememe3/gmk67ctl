@@ -57,7 +57,8 @@ static const struct usage_def USAGES[] = {
     { "ralt", 0xe6, 0 }, { "menu", 0x65, 0 },
     { "f1", 0x3a, 0 }, { "f2", 0x3b, 0 }, { "f3", 0x3c, 0 }, { "f4", 0x3d, 0 },
     { "f5", 0x3e, 0 }, { "f6", 0x3f, 0 }, { "f7", 0x40, 0 }, { "f8", 0x41, 0 },
-    { "f9", 0x42, 0 }, { "f10", 0x43, 0 }, { "f11", 0x44, 0 }, { "f12", 0x45, 0 },
+    { "f9", 0x42, 0 }, { "f10", 0x43, 0 },
+    { "f11", 0x44, 0 }, { "f12", 0x45, 0 },
     { "volup", 0xe9, 1 }, { "voldown", 0xea, 1 }, { "mute", 0xe2, 1 },
     { "playpause", 0xcd, 1 }, { "stop", 0xb7, 1 },
     { "prev", 0xb6, 1 }, { "next", 0xb5, 1 }, { "calc", 0x192, 1 },
@@ -198,6 +199,7 @@ int parse_color(const char *s, int rgb[3])
             goto bad;
     return 0;
 bad:
-    fprintf(stderr, "bad color '%s' (use R,G,B, #RRGGBB, or a name from `gmk67ctl colors`)\n", s);
+    err("bad color '%s' (use R,G,B, #RRGGBB, or a name from "
+        "`gmk67ctl colors`)\n", s);
     return -1;
 }

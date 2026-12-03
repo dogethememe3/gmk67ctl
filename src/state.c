@@ -22,7 +22,7 @@ void state_path(char *buf, size_t n, const char *name)
 static int fail_write(const char *path, const char *tmp)
 {
     unlink(tmp);
-    fprintf(stderr, "cannot write %s: %s\n", path, strerror(errno));
+    err("cannot write %s: %s\n", path, strerror(errno));
     return -1;
 }
 
@@ -43,8 +43,7 @@ int state_write(const char *name, const char *val)
                 *p = '/';
             }
         if (mkdir(dir, 0755) != 0 && errno != EEXIST) {
-            fprintf(stderr, "cannot create %s: %s\n",
-                    dir, strerror(errno));
+            err("cannot create %s: %s\n", dir, strerror(errno));
             return -1;
         }
     }
@@ -55,7 +54,7 @@ int state_write(const char *name, const char *val)
     snprintf(tmp, sizeof tmp, "%s.tmp%d", path, (int)getpid());
     int f = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (f < 0) {
-        fprintf(stderr, "cannot write %s: %s\n", path, strerror(errno));
+        err("cannot write %s: %s\n", path, strerror(errno));
         return -1;
     }
     int n = (int)strlen(val);
@@ -115,7 +114,8 @@ void clear_effect(void)
 }
 
 /* Returns 0 on success; nothing is written to *s on failure. Missing fields
- * fall back to the light defaults. Accepts the old single-int format as well. */
+ * fall back to the light defaults. Accepts the old single-int format as
+ * well. */
 int load_light_state(struct light_state *s)
 {
     char buf[128] = { 0 };

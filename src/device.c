@@ -56,7 +56,10 @@ static int usb_iface_of(const char *hidraw_name)
     char b[8] = { 0 };
     int n = read(f, b, sizeof b - 1);
     close(f);
-    return n > 0 ? atoi(b) : -1;
+    int v;
+    if (n > 0 && parse_int(b, &v) == 0)
+        return v;
+    return -1;
 }
 
 void for_each_hidraw(void (*cb)(const char *name, int iface))
@@ -91,16 +94,17 @@ void for_each_hidraw(void (*cb)(const char *name, int iface))
 /* Fail early with an actionable message when the current user cannot
  * open the device node: the udev rule from NOTES must be in effect
  * (node owned root:input with group r/w) and the user must be in the
- * input group. Root bypasses both. */
-static void check_device_access(const char *path)
+ * input group. Root bypasses both. Returns 1 when the node is not
+ * accessible (message printed via err()), 0 otherwise. */
+static int check_device_access(const char *path)
 {
     if (geteuid() == 0)
-        return;
+        return 0;
     struct stat st;
     if (stat(path, &st) < 0)
-        return; /* let open() report the real error */
+        return 0; /* let open() report the real error */
     if (access(path, R_OK | W_OK) == 0)
-        return;
+        return 0;
 
     char grp[64] = "?";
     struct group *g = getgrgid(st.st_gid);
@@ -125,33 +129,32 @@ static void check_device_access(const char *path)
     }
 
     if (strcmp(grp, "input") != 0) {
-        fprintf(stderr,
-                "cannot access %s (owner root:%s, mode %03o): the udev "
-                "rule is\n"
-                "not in effect; install it (see `man gmk67ctl`, NOTES), "
-                "then run:\n"
-                "  sudo udevadm control --reload-rules && sudo udevadm "
-                "trigger\n",
-                path, grp, st.st_mode & 0777);
+        err("cannot access %s (owner root:%s, mode %03o): the udev "
+            "rule is\n"
+            "not in effect; install it (see `man gmk67ctl`, NOTES), "
+            "then run:\n"
+            "  sudo udevadm control --reload-rules && sudo udevadm "
+            "trigger\n",
+            path, grp, st.st_mode & 0777);
     } else if (!in_input) {
-        fprintf(stderr,
-                "cannot access %s: you are not in the 'input' group; add "
-                "your\n"
-                "user, then log out and back in:\n"
-                "  sudo usermod -aG input $USER\n",
-                path);
+        err("cannot access %s: you are not in the 'input' group; add "
+            "your\n"
+            "user, then log out and back in:\n"
+            "  sudo usermod -aG input $USER\n",
+            path);
     } else {
-        fprintf(stderr,
-                "cannot access %s (owner root:%s, mode %03o)\n",
-                path, grp, st.st_mode & 0777);
+        err("cannot access %s (owner root:%s, mode %03o)\n",
+            path, grp, st.st_mode & 0777);
     }
-    exit(1);
+    errno = EACCES; /* so callers report "Permission denied" on open */
+    return 1;
 }
 
 /* Fail-early access check, then open the node. */
 int open_dev(const char *path)
 {
-    check_device_access(path);
+    if (check_device_access(path))
+        return -1;
     return open(path, O_RDWR);
 }
 
@@ -160,27 +163,26 @@ int open_keyboard(const char *forced)
     if (forced) {
         fd = open_dev(forced);
         if (fd < 0)
-            fprintf(stderr, "cannot open %s: %s\n", forced, strerror(errno));
+            err("cannot open %s: %s\n", forced, strerror(errno));
         return fd;
     }
     for_each_hidraw(cb_hidraw);
     for (int i = 0; i < g_ndevs; i++)
         if (g_devs[i].iface == 0) {
             if (strcasestr(g_devs[i].product, "dongle"))
-                fprintf(stderr,
-                        "warning: %s is the 2.4G dongle; it does not "
-                        "accept vendor reports (use the USB cable)\n",
-                        g_devs[i].path);
+                say("warning: %s is the 2.4G dongle; it does not "
+                    "accept vendor reports (use the USB cable)\n",
+                    g_devs[i].path);
             fd = open_dev(g_devs[i].path);
             return fd;
         }
     if (g_ndevs > 0) {
         fd = open_dev(g_devs[0].path);
         if (fd >= 0)
-            fprintf(stderr, "warning: opened %s (no interface 0 found)\n",
-                    g_devs[0].path);
+            say("warning: opened %s (no interface 0 found)\n",
+                g_devs[0].path);
         return fd;
     }
-    fprintf(stderr, "no GMK67 (05ac:024f) found\n");
+    err("no GMK67 (05ac:024f) found\n");
     return -1;
 }

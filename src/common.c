@@ -18,13 +18,27 @@ void say(const char *fmt, ...)
     va_end(ap);
 }
 
-/* The value of the option at *i; a clean error (not a crash) when it is
- * missing, e.g. `light -c` with no value. */
+/* Like say(), but for errors: written to stderr and also suppressed by -q
+ * (the -q policy: silence everything). Returns 1 so callers can write
+ * `return err("...");`. */
+int err(const char *fmt, ...)
+{
+    if (!g_quiet) {
+        va_list ap;
+        va_start(ap, fmt);
+        vfprintf(stderr, fmt, ap);
+        va_end(ap);
+    }
+    return 1;
+}
+
+/* The value of the option at *i; NULL when it is missing, e.g. `light -c`
+ * with no value (the error is printed via err()). */
 const char *opt_value(int *i, int argc, char **argv, const char *opt)
 {
     if (*i + 1 >= argc) {
-        fprintf(stderr, "%s needs a value\n", opt);
-        exit(1);
+        err("%s needs a value\n", opt);
+        return NULL;
     }
     return argv[++*i];
 }
@@ -59,30 +73,32 @@ int clampi(int v, int lo, int hi)
     return v;
 }
 
-/* The numeric value of the option at *i (same errors as opt_value); the
- * value must be a whole integer, anything else is an error. */
-int opt_int(int *i, int argc, char **argv, const char *opt)
+/* Parse the option at *i as a base-10 integer into *out. Returns 1 when
+ * the option is missing its value or the value is not a whole integer
+ * (the error is printed via err()). */
+int opt_int(int *i, int argc, char **argv, const char *opt, int *out)
 {
     const char *v = opt_value(i, argc, argv, opt);
-    int n;
-    if (parse_int(v, &n)) {
-        fprintf(stderr, "%s needs an integer, got '%s'\n", opt, v);
-        exit(1);
+    if (!v)
+        return 1;
+    if (parse_int(v, out)) {
+        err("%s needs an integer, got '%s'\n", opt, v);
+        return 1;
     }
-    return n;
+    return 0;
 }
 
-/* The standard "unknown option for this command" error; returns 1 so callers
- * can write `return bad_opt(cmd, argv[i]);`. cmd is the command name as it
- * appears in usage ("light", "per-key", ...), so the message is unchanged. */
+/* The standard "unknown option for this command" error; returns 1 so
+ * callers can write `return bad_opt(cmd, argv[i]);`. cmd is the command
+ * name as it appears in usage ("light", "per-key", ...), so the message
+ * is unchanged. */
 int bad_opt(const char *cmd, const char *arg)
 {
-    fprintf(stderr, "bad %s option %s\n", cmd, arg);
-    return 1;
+    return err("bad %s option %s\n", cmd, arg);
 }
 
 /* The standard unknown-key error. */
-void unknown_key(const char *key)
+int unknown_key(const char *key)
 {
-    fprintf(stderr, "unknown key '%s' (see: gmk67ctl keys)\n", key);
+    return err("unknown key '%s' (see: gmk67ctl keys)\n", key);
 }
