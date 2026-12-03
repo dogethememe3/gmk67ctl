@@ -49,7 +49,7 @@ static int text_to_events(const char *text, uint8_t ev[1024][2], int *n)
                         }
                 }
             }
-            fprintf(stderr, "bad macro token at '%s'\n", T + i);
+            err("bad macro token at '%s'\n", T + i);
             return -1;
         }
         if (ch >= 'a' && ch <= 'z') {
@@ -86,13 +86,13 @@ static int text_to_events(const char *text, uint8_t ev[1024][2], int *n)
                     break;
                 }
             if (!found) {
-                fprintf(stderr, "cannot encode char '%c' in macro\n", ch);
+                err("cannot encode char '%c' in macro\n", ch);
                 return -1;
             }
         }
 tap:
         if (*n + 4 > 1024) {
-            fprintf(stderr, "macro too long\n");
+            err("macro too long\n");
             return -1;
         }
         if (shift) {
@@ -128,11 +128,11 @@ static int build_macro_area(uint8_t area[AREA], const char *texts[64],
             items++;
         }
         if (items > 255) {
-            fprintf(stderr, "macro %d: too many items\n", s);
+            err("macro %d: too many items\n", s);
             return -1;
         }
         if (pos + len > MACRO_END) {
-            fprintf(stderr, "macro space full (174 bytes)\n");
+            err("macro space full (174 bytes)\n");
             return -1;
         }
         area[s * 2] = pos & 0xff;
@@ -158,14 +158,88 @@ static int build_macro_area(uint8_t area[AREA], const char *texts[64],
     return 0;
 }
 
-int cmd_macro(const char *texts[64], int delays[64], int nslots)
+int send_macro(const char *texts[64], int delays[64], int nslots)
 {
     uint8_t area[AREA];
     if (build_macro_area(area, texts, delays, nslots))
         return 1;
-    if (send((const uint8_t[]){ 0x04, 0x19 }, 2))
+    if (hid_send((const uint8_t[]){ 0x04, 0x19 }, 2))
         return 1;
     if (send_pages(0x15, area))
         return 1;
-    return send((const uint8_t[]){ 0x04, 0x02 }, 2);
+    return hid_send((const uint8_t[]){ 0x04, 0x02 }, 2);
+}
+
+/* The macro options as parsed from the command line. */
+struct macro_opts {
+    const char *texts[64];
+    int delays[64];
+    int nslots;
+};
+
+/* Parse the options of `macro` into o. Returns 1 on a bad option. */
+static int parse_macro_args(int argc, char **argv, struct macro_opts *o)
+{
+    int i = 1;
+    while (i < argc) {
+        if (is_opt(argv[i], "-k", "--key")) {
+            const char *k = opt_value(&i, argc, argv, "-k");
+            if (!k)
+                return 1;
+            if (key_index(k) < 0)
+                return unknown_key(k);
+            /* -t must follow */
+            if (i + 2 >= argc || !is_opt(argv[i + 1], "-t", "--text")) {
+                err("-k needs a following -t/--text '<text>'\n");
+                return 1;
+            }
+            if (o->nslots >= 64) {
+                err("too many macros (max 64)\n");
+                return 1;
+            }
+            o->texts[o->nslots] = argv[i + 2];
+            o->delays[o->nslots] = 0;
+            o->nslots++;
+            i += 2;
+        } else if (is_opt(argv[i], "-t", "--text")) {
+            err("-t must follow -k\n");
+            return 1;
+        } else if (is_opt(argv[i], "-d", "--delay")) {
+            if (!o->nslots) {
+                err("-d must follow -k\n");
+                return 1;
+            }
+            int d;
+            if (opt_int(&i, argc, argv, "-d", &d))
+                return 1;
+            if (d < 0 || d > 65535) {
+                err("delay out of range (0-65535)\n");
+                return 1;
+            }
+            o->delays[o->nslots - 1] = d;
+        }
+        i++;
+    }
+    return 0;
+}
+
+int cmd_macro(const char *dev, int argc, char **argv)
+{
+    struct macro_opts o;
+    memset(&o, 0, sizeof o);
+    if (parse_macro_args(argc, argv, &o))
+        return 1;
+    if (!o.nslots) {
+        err("macro needs -k <key> -t '<text>'\n");
+        return 1;
+    }
+    fd = open_keyboard(dev);
+    if (fd < 0)
+        return 1;
+    if (send_macro(o.texts, o.delays, o.nslots))
+        return 1;
+    say("macro: %d macro(s) written (slots 0..%d)\n", o.nslots,
+        o.nslots - 1);
+    say("bind a key with: gmk67ctl remap -l top -k <key>=macro:<slot>\n");
+    return 0;
 }

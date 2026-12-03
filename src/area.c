@@ -9,19 +9,19 @@ int send_light_page(const uint8_t page[RS])
     if (txn_begin())
         return 1;
     uint8_t hdr[] = { 0x04, 0x13, 0, 0, 0, 0, 0, 0, 1 };
-    if (send(hdr, 9))
+    if (hid_send(hdr, 9))
         return 1;
-    if (send(page, RS))
+    if (hid_send(page, RS))
         return 1;
     return txn_end();
 }
 int send_pages(uint8_t cmd, const uint8_t area[AREA])
 {
     uint8_t hdr[] = { 0x04, cmd, 0, 0, 0, 0, 0, 0, 9 };
-    if (send(hdr, 9))
+    if (hid_send(hdr, 9))
         return 1;
     for (int i = 0; i < 9; i++)
-        if (send(&area[i * RS], RS))
+        if (hid_send(&area[i * RS], RS))
             return 1;
     return 0;
 }
@@ -50,7 +50,7 @@ int read_perkey_area(uint8_t area[AREA])
     /* A read request is not acknowledged with an echo: the reply to the
      * header already carries data page 0 (the write commands all echo,
      * but 04 f5 is a read request — probe on HFD801). So write the
-     * header directly and consume the 9 pages ourselves; send() would
+     * header directly and consume the 9 pages ourselves; hid_send() would
      * reject the non-echoing reply and eat page 0. */
     uint8_t hdr[RS] = { 0 };
     hdr[0] = 0x04;
