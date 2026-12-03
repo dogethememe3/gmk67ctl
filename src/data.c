@@ -38,6 +38,12 @@ const struct effect_def EFFECTS[] = {
     { "shuttle", 19 }, { "off", 0 },
 };
 const int NEFFECTS = sizeof EFFECTS / sizeof EFFECTS[0];
+
+/* The keyboard's factory-default lighting (static, white, brightness 16,
+ * speed 11), as applied after reset. */
+const struct light_state LIGHT_FACTORY = {
+    .effect = 1, .rgb = { 255, 255, 255 }, .brightness = 16, .speed = 11
+};
 static const struct usage_def USAGES[] = {
     { "esc", 0x29, 0 }, { "tab", 0x2b, 0 }, { "enter", 0x28, 0 },
     { "space", 0x2c, 0 }, { "backspace", 0x2a, 0 }, { "delete", 0x4c, 0 },
@@ -102,6 +108,23 @@ const char *effect_name_by_id(int id)
         if (EFFECTS[i].id == id)
             return EFFECTS[i].name;
     return NULL;
+}
+
+/* Parse an effect as an id (0-19) or a name; *out receives the id.
+ * Returns 0 on success, -1 on failure (unknown id or name). */
+int parse_effect(const char *s, int *out)
+{
+    int e;
+    if (parse_int(s, &e) == 0 && e >= 0 && e <= 19) {
+        *out = e;
+        return 0;
+    }
+    const struct effect_def *def = effect_by_name(s);
+    if (def) {
+        *out = def->id;
+        return 0;
+    }
+    return -1;
 }
 
 const struct usage_def *usage_by_name(const char *name)

@@ -71,6 +71,7 @@ extern const struct effect_def EFFECTS[];
 extern const int NEFFECTS;
 extern const struct color_def COLORS[];
 extern const int NCOLORS;
+extern const struct light_state LIGHT_FACTORY;
 
 /* device (device.c) */
 void for_each_hidraw(void (*cb)(const char *name, int iface));
@@ -117,6 +118,7 @@ int key_index(const char *name);
 const char *key_name_by_index(int idx);
 const struct effect_def *effect_by_name(const char *name);
 const char *effect_name_by_id(int id);
+int parse_effect(const char *s, int *out);
 const struct usage_def *usage_by_name(const char *name);
 const char *color_name_by_rgb(int r, int g, int b);
 int parse_color(const char *s, int rgb[3]);
@@ -150,6 +152,8 @@ void say(const char *fmt, ...);
 const char *opt_value(int *i, int argc, char **argv, const char *opt);
 int is_opt(const char *arg, const char *short_form, const char *long_form);
 int opt_int(int *i, int argc, char **argv, const char *opt);
+int parse_int(const char *s, int *out);
+int clampi(int v, int lo, int hi);
 int bad_opt(const char *cmd, const char *arg);
 void unknown_key(const char *key);
 

@@ -11,9 +11,7 @@ static int reset_perkey(void)
     uint8_t zero[AREA] = { 0 };
     if (write_perkey_area(zero))
         return 1;
-    struct light_state white = {
-        .effect = 1, .rgb = { 255, 255, 255 }, .brightness = 16, .speed = 11
-    };
+    struct light_state white = LIGHT_FACTORY;
     return cmd_light(&white);
 }
 

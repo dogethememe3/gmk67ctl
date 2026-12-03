@@ -129,11 +129,11 @@ int load_light_state(struct light_state *s)
         return -1; /* normal effects only */
     s->effect = v[0];
     for (int i = 0; i < 3; i++)
-        s->rgb[i] = v[1 + i];
-    s->random = v[4];
-    s->brightness = v[5];
-    s->speed = v[6];
-    s->direction = v[7];
+        s->rgb[i] = clampi(v[1 + i], 0, 255);
+    s->random = clampi(v[4], 0, 1);
+    s->brightness = clampi(v[5], 0, 16);
+    s->speed = clampi(v[6], 0, 16);
+    s->direction = clampi(v[7], 0, 3);
     return 0;
 }
 
@@ -182,7 +182,10 @@ int load_perkey(int colors[NPERKEY][3], int have[NPERKEY], int *brightness,
         if (nl)
             *nl = 0;
         if (!strncmp(line, "brightness ", 11)) {
-            *brightness = atoi(line + 11);
+            int b;
+            if (parse_int(line + 11, &b) == 0)
+                *brightness = clampi(b, 0, 16);
+            /* malformed brightness line: keep the previous value */
         } else if (!strncmp(line, "base ", 5)) {
             if (sscanf(line + 5, "%d %d %d", &base_rgb[0], &base_rgb[1],
                        &base_rgb[2]) == 3)

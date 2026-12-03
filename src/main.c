@@ -1,8 +1,6 @@
 #include "gmk67ctl.h"
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
-#include <ctype.h>
 
 /* gmk67ctl - CLI control for the Zuoya GMK67 keyboard (USB 05ac:024f) on Linux.
  *
@@ -48,6 +46,18 @@ static int save_cli_config(const char *cli_effect, const char *cli_color,
         s.direction = ls->direction;
     }
     return config_save(&s);
+}
+
+/* Apply per-key colors to the keyboard and remember them as the last
+ * per-key state. Returns 1 on failure. */
+static int apply_perkey(int colors[NPERKEY][3], int have[NPERKEY],
+                        int brightness, const int base[3])
+{
+    if (cmd_perkey(colors, have, brightness, base))
+        return 1;
+    if (save_perkey(colors, have, brightness, base))
+        return 1;
+    return 0;
 }
 
 int main(int argc, char **argv)
@@ -151,10 +161,8 @@ int main(int argc, char **argv)
 
     if (!strcmp(cmd, "light") &&
         (i >= argc || strcmp(argv[i], "per-key"))) {
-        struct light_state ls = {
-            .effect = -1, .rgb = { 255, 255, 255 }, .brightness = 16,
-            .speed = 11
-        };
+        struct light_state ls = LIGHT_FACTORY;
+        ls.effect = -1; /* unset: resolved from saved state / config below */
         int have_color = 0, set_e = 0, set_r = 0, set_b = 0, set_s = 0,
             set_d = 0;
         int save = 0, set_random = 0;
@@ -162,25 +170,13 @@ int main(int argc, char **argv)
         while (i < argc) {
             if (is_opt(argv[i], "-e", "--effect")) {
                 const char *v = opt_value(&i, argc, argv, "-e");
-                if (isdigit((unsigned char)v[0])) {
-                    ls.effect = atoi(v);
-                    if (ls.effect < 0 || ls.effect > 19) {
-                        fprintf(stderr, "effect id out of range (0-19)\n");
-                        return 1;
-                    }
-                    set_e = 1;
-                } else {
-                    const struct effect_def *e =
-                        effect_by_name(v);
-                    if (!e) {
-                        fprintf(stderr,
-                                "unknown effect '%s' (see: gmk67ctl effects)\n",
-                                v);
-                        return 1;
-                    }
-                    ls.effect = e->id;
-                    set_e = 1;
+                if (parse_effect(v, &ls.effect)) {
+                    fprintf(stderr,
+                            "unknown effect '%s' (see: gmk67ctl effects)\n",
+                            v);
+                    return 1;
                 }
+                set_e = 1;
                 snprintf(cli_effect, sizeof cli_effect, "%s", v);
             } else if (is_opt(argv[i], "-c", "--color")) {
                 const char *v = opt_value(&i, argc, argv, "-c");
@@ -200,14 +196,14 @@ int main(int argc, char **argv)
                 save = 1;
             } else if (is_opt(argv[i], "-b", "--brightness")) {
                 const char *v = opt_value(&i, argc, argv, "-b");
-                if (isdigit((unsigned char)v[0])) {
-                    ls.brightness = atoi(v);
-                    set_b = 1;
-                } else {
+                int b;
+                if (parse_int(v, &b)) {
                     fprintf(stderr,
                             "bad brightness value '%s' (use 0-16)\n", v);
                     return 1;
                 }
+                ls.brightness = b;
+                set_b = 1;
             } else if (is_opt(argv[i], "-s", "--speed")) {
                 ls.speed = opt_int(&i, argc, argv, "-s");
                 set_s = 1;
@@ -261,10 +257,8 @@ int main(int argc, char **argv)
         }
         if (ls.effect < 0)
             ls.effect = 1; /* no remembered effect: static/solid */
-        if (ls.brightness < 0) ls.brightness = 0;
-        if (ls.brightness > 16) ls.brightness = 16;
-        if (ls.speed < 0) ls.speed = 0;
-        if (ls.speed > 16) ls.speed = 16;
+        ls.brightness = clampi(ls.brightness, 0, 16);
+        ls.speed = clampi(ls.speed, 0, 16);
         /* `-b' alone (no -e/-c/-r/-s/-d) with a saved per-key state:
          * re-apply the per-key area with the new brightness. Writing a
          * normal light report would make the keyboard leave per-key
@@ -274,9 +268,16 @@ int main(int argc, char **argv)
             int pcolors[NPERKEY][3] = { 0 }, phave[NPERKEY] = { 0 };
             int pb = 15, has_base = 0, pbase[3] = { 0 };
             if (load_perkey(pcolors, phave, &pb, &has_base, pbase) >= 0) {
-                if (cmd_perkey(pcolors, phave, ls.brightness, pbase))
-                    return 1;
-                if (save_perkey(pcolors, phave, ls.brightness, pbase))
+                /* a saved state without a base line (old format): fall back
+                 * to the last main light color, as `light per-key` does */
+                if (!has_base) {
+                    struct light_state st;
+                    if (load_light_state(&st) == 0)
+                        memcpy(pbase, st.rgb, sizeof pbase);
+                    else
+                        pbase[0] = pbase[1] = pbase[2] = 255;
+                }
+                if (apply_perkey(pcolors, phave, ls.brightness, pbase))
                     return 1;
                 if (save && save_cli_config(cli_effect, cli_color, set_e,
                                             have_color, set_random, set_b,
@@ -445,8 +446,7 @@ int main(int argc, char **argv)
                     brightness = st.brightness;
             }
         }
-        if (brightness < 0) brightness = 0;
-        if (brightness > 16) brightness = 16;
+        brightness = clampi(brightness, 0, 16);
         /* keys with no custom color are filled with the base color so
          * the main light stays visible in per-key custom mode (which only
          * lights keys present in the per-key area). Without an explicit
@@ -464,9 +464,7 @@ int main(int argc, char **argv)
                     base[0] = base[1] = base[2] = 255;
             }
         }
-        if (cmd_perkey(colors, have, brightness, base))
-            return 1;
-        if (save_perkey(colors, have, brightness, base))
+        if (apply_perkey(colors, have, brightness, base))
             return 1;
         say("per-key: saved and switched to per-key mode\n");
         return 0;
@@ -538,14 +536,16 @@ int main(int argc, char **argv)
                 fprintf(stderr, "-t must follow -k\n");
                 return 1;
             } else if (is_opt(argv[i], "-d", "--delay")) {
-                if (nslots) {
-                    int d = opt_int(&i, argc, argv, "-d");
-                    if (d < 0 || d > 65535) {
-                        fprintf(stderr, "delay out of range (0-65535)\n");
-                        return 1;
-                    }
-                    delays[nslots - 1] = d;
+                if (!nslots) {
+                    fprintf(stderr, "-d must follow -k\n");
+                    return 1;
                 }
+                int d = opt_int(&i, argc, argv, "-d");
+                if (d < 0 || d > 65535) {
+                    fprintf(stderr, "delay out of range (0-65535)\n");
+                    return 1;
+                }
+                delays[nslots - 1] = d;
             }
             i++;
         }
@@ -580,10 +580,7 @@ int main(int argc, char **argv)
             /* Exit per-key mode by re-applying the last normal lighting, so
              * the main effect/color is preserved (factory defaults if none
              * was saved) rather than being reset to factory defaults. */
-            struct light_state ls = {
-                .effect = 1, .rgb = { 255, 255, 255 }, .brightness = 16,
-                .speed = 11
-            };
+            struct light_state ls = LIGHT_FACTORY;
             (void)load_light_state(&ls);
             if (cmd_light(&ls))
                 return 1;

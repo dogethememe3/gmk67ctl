@@ -133,6 +133,24 @@ static void test_effect_name_by_id(void)
     TEST(effect_name_by_id(999) == NULL);
 }
 
+static void test_parse_effect(void)
+{
+    int e;
+
+    TEST(parse_effect("1", &e) == 0 && e == 1);
+    TEST(parse_effect("19", &e) == 0 && e == 19);
+    TEST(parse_effect("0", &e) == 0 && e == 0); /* off */
+    TEST(parse_effect("static", &e) == 0 && e == 1);
+    TEST(parse_effect("breath", &e) == 0 && e == 7);
+    TEST(parse_effect("off", &e) == 0 && e == 0);
+    TEST(parse_effect("12abc", &e) == -1); /* no partial numbers */
+    TEST(parse_effect("20", &e) == -1);
+    TEST(parse_effect("99", &e) == -1);
+    TEST(parse_effect("-1", &e) == -1);
+    TEST(parse_effect("zzz", &e) == -1);
+    TEST(parse_effect("", &e) == -1);
+}
+
 static void test_usage_by_name(void)
 {
     TEST(usage_by_name("esc") != NULL &&
@@ -149,6 +167,25 @@ static void test_color_name_by_rgb(void)
     TEST(strcmp(color_name_by_rgb(255, 0, 0), "red") == 0);
     TEST(strcmp(color_name_by_rgb(0, 162, 255), "blue") == 0);
     TEST(color_name_by_rgb(99, 99, 99) == NULL);
+}
+
+/* ---- common.c ---- */
+
+static void test_parse_int(void)
+{
+    int v;
+
+    TEST(parse_int("0", &v) == 0 && v == 0);
+    TEST(parse_int("16", &v) == 0 && v == 16);
+    TEST(parse_int("-5", &v) == 0 && v == -5);
+    TEST(parse_int("2147483647", &v) == 0 && v == 2147483647);
+    TEST(parse_int("12abc", &v) == -1); /* no partial numbers */
+    TEST(parse_int("abc", &v) == -1);
+    TEST(parse_int("1.5", &v) == -1);
+    TEST(parse_int("12 3", &v) == -1);
+    TEST(parse_int("", &v) == -1);
+    TEST(parse_int("2147483648", &v) == -1); /* int overflow */
+    TEST(parse_int("99999999999999999999", &v) == -1); /* long overflow */
 }
 
 /* ---- macro.c ---- */
@@ -344,6 +381,27 @@ static void test_perkey_edge_cases(void)
     TEST(brightness == 9 && has_base == 0);
     TEST(have[56] == 1 && colors[56][0] == 7 && colors[56][1] == 8 &&
          colors[56][2] == 9);
+
+    /* a malformed brightness line is ignored (default kept); an
+     * out-of-range one is clamped */
+    f = fopen(STATE_DIR "/gmk67ctl/perkey", "w");
+    if (f) {
+        fprintf(f, "brightness abc\n56 7 8 9\n");
+        fclose(f);
+    }
+    memset(colors, 0, sizeof colors);
+    memset(have, 0, sizeof have);
+    TEST(load_perkey(colors, have, &brightness, &has_base, base) == 1);
+    TEST(brightness == 15);
+    TEST(have[56] == 1);
+
+    f = fopen(STATE_DIR "/gmk67ctl/perkey", "w");
+    if (f) {
+        fprintf(f, "brightness 99\n");
+        fclose(f);
+    }
+    TEST(load_perkey(colors, have, &brightness, &has_base, base) == 0);
+    TEST(brightness == 16);
 }
 
 static void test_perkey_all_keys(void)
@@ -424,6 +482,9 @@ static void test_config(void)
                 "effect = 99\n"
                 "color = zzz\n"
                 "random = 2\n"
+                "brightness = 12abc\n"
+                "speed = 4abc\n"
+                "effect = 12abc\n"
                 "nope = 1\n");
         fclose(f);
     }
@@ -603,6 +664,18 @@ static void test_light_state(void)
     }
     TEST(load_light_state(&out) == -1);
 
+    /* out-of-range values in a hand-edited file are clamped, not trusted */
+    f = fopen(STATE_DIR "/gmk67ctl/effect", "w");
+    if (f) {
+        fprintf(f, "12 999 -1 300 2 17 18 5\n");
+        fclose(f);
+    }
+    TEST(load_light_state(&out) == 0);
+    TEST(out.effect == 12);
+    TEST(out.rgb[0] == 255 && out.rgb[1] == 0 && out.rgb[2] == 255);
+    TEST(out.random == 1 && out.brightness == 16 && out.speed == 16 &&
+         out.direction == 3);
+
     clear_effect();
     TEST(load_light_state(&out) == -1);
 }
@@ -652,9 +725,7 @@ static void test_build_light_page(void)
     TEST(page[8] == 1);
 
     /* factory-default white, as applied by reset_perkey */
-    struct light_state w = { .effect = 1, .rgb = { 255, 255, 255 },
-                             .brightness = 16, .speed = 11 };
-    build_light_page(&w, page);
+    build_light_page(&LIGHT_FACTORY, page);
     TEST(page[0] == 1 && page[1] == 0xff && page[2] == 0xff &&
          page[3] == 0xff);
     TEST(page[9] == 16 && page[10] == 11 && page[11] == 0);
@@ -727,8 +798,10 @@ int main(void)
     test_key_name_by_index();
     test_effect_by_name();
     test_effect_name_by_id();
+    test_parse_effect();
     test_usage_by_name();
     test_color_name_by_rgb();
+    test_parse_int();
     test_text_to_events();
     test_build_macro_area();
     test_perkey_roundtrip();

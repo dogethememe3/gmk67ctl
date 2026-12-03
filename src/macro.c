@@ -40,7 +40,8 @@ static int text_to_events(const char *text, uint8_t ev[1024][2], int *n)
                         { "CTRL", 0xe0 }, { "SHIFT", 0xe1 }, { "ALT", 0xe2 },
                         { "WIN", 0xe3 },
                     };
-                    for (int k = 0; k < 14; k++)
+                    const int nsp = sizeof SP / sizeof SP[0];
+                    for (int k = 0; k < nsp; k++)
                         if (!strcmp(name, SP[k].n)) {
                             usage = SP[k].u;
                             i = (int)(c - T);
@@ -76,7 +77,8 @@ static int text_to_events(const char *text, uint8_t ev[1024][2], int *n)
                 { '<', 0x36, 1 }, { '>', 0x37, 1 }, { '?', 0x38, 1 },
             };
             int found = 0;
-            for (int k = 0; k < 33; k++)
+            const int np = sizeof P / sizeof P[0];
+            for (int k = 0; k < np; k++)
                 if (P[k].c == ch) {
                     usage = P[k].u;
                     shift = P[k].sh;

@@ -1,4 +1,6 @@
 #include "gmk67ctl.h"
+#include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdarg.h>
 #include <stdlib.h>
@@ -33,10 +35,41 @@ int is_opt(const char *arg, const char *short_form, const char *long_form)
     return !strcmp(arg, short_form) || !strcmp(arg, long_form);
 }
 
-/* The numeric value of the option at *i (same errors as opt_value). */
+/* Parse s as a base-10 integer. Returns 0 on success, -1 when s is not a
+ * complete integer (e.g. "", "12abc", "1.5" or out of int range), so a
+ * trailing "abc" or an out-of-range number is never silently truncated. */
+int parse_int(const char *s, int *out)
+{
+    char *end;
+    errno = 0;
+    long v = strtol(s, &end, 10);
+    if (end == s || *end != 0 || errno == ERANGE || v < INT_MIN || v > INT_MAX)
+        return -1;
+    *out = (int)v;
+    return 0;
+}
+
+/* Clamp v to [lo, hi]. */
+int clampi(int v, int lo, int hi)
+{
+    if (v < lo)
+        return lo;
+    if (v > hi)
+        return hi;
+    return v;
+}
+
+/* The numeric value of the option at *i (same errors as opt_value); the
+ * value must be a whole integer, anything else is an error. */
 int opt_int(int *i, int argc, char **argv, const char *opt)
 {
-    return atoi(opt_value(i, argc, argv, opt));
+    const char *v = opt_value(i, argc, argv, opt);
+    int n;
+    if (parse_int(v, &n)) {
+        fprintf(stderr, "%s needs an integer, got '%s'\n", opt, v);
+        exit(1);
+    }
+    return n;
 }
 
 /* The standard "unknown option for this command" error; returns 1 so callers

@@ -1,7 +1,6 @@
 #include "gmk67ctl.h"
 #include <ctype.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 /* Config file: $XDG_CONFIG_HOME/gmk67ctl/config, KEY=VALUE lines.
@@ -76,20 +75,12 @@ int config_load(void)
             } else
                 fprintf(stderr, "config: 'device' value too long\n");
         } else if (!strcmp(key, "effect")) {
-            if (isdigit((unsigned char)val[0])) {
-                int e = atoi(val);
-                if (e >= 0 && e <= 19) {
-                    g_config.effect = e;
-                    g_config.have_effect = 1;
-                } else
-                    fprintf(stderr, "config: effect id out of range (0-19)\n");
-            } else {
-                const struct effect_def *e = effect_by_name(val);
-                if (e) {
-                    g_config.effect = e->id;
-                    g_config.have_effect = 1;
-                } else
-                    fprintf(stderr, "config: unknown effect '%s'\n", val);
+            int e;
+            if (parse_effect(val, &e))
+                fprintf(stderr, "config: unknown effect '%s'\n", val);
+            else {
+                g_config.effect = e;
+                g_config.have_effect = 1;
             }
         } else if (!strcmp(key, "color")) {
             if (parse_color(val, g_config.rgb))
@@ -103,35 +94,35 @@ int config_load(void)
             } else
                 fprintf(stderr, "config: random must be 0 or 1\n");
         } else if (!strcmp(key, "brightness")) {
-            if (isdigit((unsigned char)val[0])) {
-                int b = atoi(val);
-                if (b >= 0 && b <= 16) {
-                    g_config.brightness = b;
-                    g_config.have_brightness = 1;
-                } else
-                    fprintf(stderr, "config: brightness out of range (0-16)\n");
-            } else
+            int b;
+            if (parse_int(val, &b))
                 fprintf(stderr, "config: brightness must be 0-16\n");
+            else if (b < 0 || b > 16)
+                fprintf(stderr, "config: brightness out of range (0-16)\n");
+            else {
+                g_config.brightness = b;
+                g_config.have_brightness = 1;
+            }
         } else if (!strcmp(key, "speed")) {
-            if (isdigit((unsigned char)val[0])) {
-                int s = atoi(val);
-                if (s >= 0 && s <= 16) {
-                    g_config.speed = s;
-                    g_config.have_speed = 1;
-                } else
-                    fprintf(stderr, "config: speed out of range (0-16)\n");
-            } else
+            int s;
+            if (parse_int(val, &s))
                 fprintf(stderr, "config: speed must be 0-16\n");
+            else if (s < 0 || s > 16)
+                fprintf(stderr, "config: speed out of range (0-16)\n");
+            else {
+                g_config.speed = s;
+                g_config.have_speed = 1;
+            }
         } else if (!strcmp(key, "direction")) {
-            if (isdigit((unsigned char)val[0])) {
-                int d = atoi(val);
-                if (d >= 0 && d <= 3) {
-                    g_config.direction = d;
-                    g_config.have_direction = 1;
-                } else
-                    fprintf(stderr, "config: direction out of range (0-3)\n");
-            } else
+            int d;
+            if (parse_int(val, &d))
                 fprintf(stderr, "config: direction must be 0-3\n");
+            else if (d < 0 || d > 3)
+                fprintf(stderr, "config: direction out of range (0-3)\n");
+            else {
+                g_config.direction = d;
+                g_config.have_direction = 1;
+            }
         } else {
             fprintf(stderr, "config: unknown key '%s'\n", key);
         }
