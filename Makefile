@@ -30,7 +30,7 @@ all: gmk67ctl
 SRCDIR = src
 SRCS   = $(wildcard $(SRCDIR)/*.c)
 
-gmk67ctl: $(SRCS)
+gmk67ctl: $(SRCS) $(SRCDIR)/gmk67ctl.h
 	$(CC) $(CFLAGS) $(UNINIT_CFLAGS) $(HARDEN_CFLAGS) -o $@ $(SRCS) $(LDFLAGS) $(HARDEN_LDFLAGS)
 
 # Unit tests for the pure-logic modules (no keyboard needed). The test file
