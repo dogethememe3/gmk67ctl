@@ -1,9 +1,9 @@
 #include "gmk67ctl.h"
 #include <stdint.h>
 
-int cmd_light(const struct light_state *s)
+/* Build the 64-byte light page from a light_state; the caller sends it. */
+static void build_light_page(const struct light_state *s, uint8_t page[RS])
 {
-    uint8_t page[RS] = { 0 };
     page[0] = s->effect;
     page[1] = s->rgb[0];
     page[2] = s->rgb[1];
@@ -14,5 +14,11 @@ int cmd_light(const struct light_state *s)
     page[11] = s->direction;
     page[14] = 0xaa;
     page[15] = 0x55;
+}
+
+int cmd_light(const struct light_state *s)
+{
+    uint8_t page[RS] = { 0 };
+    build_light_page(s, page);
     return send_light_page(page);
 }

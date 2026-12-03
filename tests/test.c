@@ -24,6 +24,22 @@ int send_pages(uint8_t cmd, const uint8_t area[AREA])
     (void)area;
     return 0;
 }
+int send_light_page(const uint8_t page[RS])
+{
+    (void)page;
+    return 0;
+}
+int write_perkey_area(uint8_t area[AREA])
+{
+    (void)area;
+    return 0;
+}
+int write_area(uint8_t cmd, uint8_t area[AREA])
+{
+    (void)cmd;
+    (void)area;
+    return 0;
+}
 
 #include "../src/data.c"
 #include "../src/macro.c"
@@ -32,6 +48,9 @@ int send_pages(uint8_t cmd, const uint8_t area[AREA])
 #include "../src/help.c"
 #include "../src/common.c"
 #include "../src/export.c"
+#include "../src/light.c"
+#include "../src/perkey.c"
+#include "../src/remap.c"
 
 /* ---- harness ---- */
 static int tests_run = 0;
@@ -603,6 +622,101 @@ static void test_is_command(void)
     TEST(is_command("") == 0);
 }
 
+/* ---- light.c / perkey.c / remap.c: exact HID page & area encoding ----
+ * Verify the bytes the commands actually send, without a keyboard (the same
+ * layout the LD_PRELOAD shim captured). */
+
+static void test_build_light_page(void)
+{
+    uint8_t page[RS];
+
+    /* the effect-12 saved state */
+    struct light_state s = {
+        .effect = 12, .rgb = { 219, 170, 82 }, .random = 0,
+        .brightness = 3, .speed = 1, .direction = 1
+    };
+    memset(page, 0, sizeof page);
+    build_light_page(&s, page);
+    TEST(page[0] == 12);
+    TEST(page[1] == 219 && page[2] == 170 && page[3] == 82);
+    TEST(page[8] == 0);                   /* random off */
+    TEST(page[9] == 3);                   /* brightness */
+    TEST(page[10] == 1);                  /* speed */
+    TEST(page[11] == 1);                  /* direction */
+    TEST(page[14] == 0xaa && page[15] == 0x55);
+    TEST(page[4] == 0 && page[7] == 0 && page[12] == 0);  /* untouched */
+
+    /* random on */
+    s.random = 1;
+    build_light_page(&s, page);
+    TEST(page[8] == 1);
+
+    /* factory-default white, as applied by reset_perkey */
+    struct light_state w = { .effect = 1, .rgb = { 255, 255, 255 },
+                             .brightness = 16, .speed = 11 };
+    build_light_page(&w, page);
+    TEST(page[0] == 1 && page[1] == 0xff && page[2] == 0xff &&
+         page[3] == 0xff);
+    TEST(page[9] == 16 && page[10] == 11 && page[11] == 0);
+}
+
+static void test_build_perkey_area(void)
+{
+    int colors[NPERKEY][3] = { 0 }, have[NPERKEY] = { 0 };
+    int base[3] = { 255, 255, 255 };        /* white base */
+    uint8_t area[AREA];
+
+    colors[56][0] = 255; colors[56][1] = 0; colors[56][2] = 0;  /* a = red */
+    have[56] = 1;
+
+    build_perkey_area(colors, have, base, area);
+
+    /* slot 56 = 'a' = red */
+    TEST(area[56 * 4] == 56 && area[56 * 4 + 1] == 0xff &&
+         area[56 * 4 + 2] == 0 && area[56 * 4 + 3] == 0);
+    /* unlisted slots get the base color */
+    TEST(area[0] == 0 && area[1] == 0xff && area[2] == 0xff && area[3] == 0xff);
+    TEST(area[142 * 4] == 142 && area[142 * 4 + 1] == 0xff &&
+         area[142 * 4 + 2] == 0xff && area[142 * 4 + 3] == 0xff);
+    /* bytes past the 143 slots are zeroed (trailer added later) */
+    TEST(area[572] == 0 && area[573] == 0 && area[574] == 0 && area[575] == 0);
+}
+
+static void test_build_perkey_mode_page(void)
+{
+    uint8_t page[RS];
+    memset(page, 0, sizeof page);
+    build_perkey_mode_page(5, page);        /* brightness 5 */
+    TEST(page[0] == 0x80);                  /* per-key custom mode */
+    TEST(page[8] == 1);
+    TEST(page[9] == 5);                     /* brightness */
+    TEST(page[10] == 0x0f);                 /* speed */
+    TEST(page[14] == 0xaa && page[15] == 0x55);
+    TEST(page[1] == 0 && page[2] == 0 && page[3] == 0);
+}
+
+static void test_fill_table(void)
+{
+    uint8_t table[AREA] = { 0 };
+
+    /* key->key: a -> esc (type 2, a=0, b=usage 0x29) */
+    fill_table(table, 56, 2, 0, 0x29);
+    TEST(table[56 * 4] == 2 && table[56 * 4 + 1] == 0 &&
+         table[56 * 4 + 2] == 0x29 && table[56 * 4 + 3] == 0);
+    /* unlisted slots stay zeroed (default) */
+    TEST(table[0] == 0 && table[1] == 0 && table[2] == 0 && table[3] == 0);
+
+    /* media (type 3, a/b = low/high bytes of the usage) */
+    fill_table(table, 57, 3, 0x04, 0x04);
+    TEST(table[57 * 4] == 3 && table[57 * 4 + 1] == 0x04 &&
+         table[57 * 4 + 2] == 0x04 && table[57 * 4 + 3] == 0);
+
+    /* macro (type 6, slot in b) */
+    fill_table(table, 58, 6, 0, 0);
+    TEST(table[58 * 4] == 6 && table[58 * 4 + 1] == 0 &&
+         table[58 * 4 + 2] == 0 && table[58 * 4 + 3] == 0);
+}
+
 int main(void)
 {
     setenv("XDG_CONFIG_HOME", STATE_DIR, 1);
@@ -625,6 +739,10 @@ int main(void)
     test_export_import();
     test_light_state();
     test_is_command();
+    test_build_light_page();
+    test_build_perkey_area();
+    test_build_perkey_mode_page();
+    test_fill_table();
 
     state_cleanup();
 
