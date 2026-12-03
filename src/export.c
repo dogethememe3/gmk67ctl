@@ -27,11 +27,11 @@ static int read_file(const char *path, char *buf, size_t n)
     return 0;
 }
 
-int cmd_export(const char *path)
+int export_state(const char *path)
 {
     FILE *f = fopen(path, "w");
     if (!f) {
-        fprintf(stderr, "cannot write %s: %s\n", path, strerror(errno));
+        err("cannot write %s: %s\n", path, strerror(errno));
         return 1;
     }
     if (fprintf(f, "# gmk67ctl export\n") < 0)
@@ -50,16 +50,16 @@ int cmd_export(const char *path)
         "keyboard-only)\n", path);
     return 0;
 fail:
-    fprintf(stderr, "cannot write %s: %s\n", path, strerror(errno));
+    err("cannot write %s: %s\n", path, strerror(errno));
     fclose(f);
     return 1;
 }
 
-int cmd_import(const char *path)
+int import_state(const char *path)
 {
     char file[EXPORT_MAX];
     if (read_file(path, file, sizeof file) < 0) {
-        fprintf(stderr, "cannot read %s: %s\n", path, strerror(errno));
+        err("cannot read %s: %s\n", path, strerror(errno));
         return 1;
     }
 
@@ -86,8 +86,7 @@ int cmd_import(const char *path)
         char buf[STATE_MAX] = { 0 };
         if (len > 0) {
             if (len >= STATE_MAX) {
-                fprintf(stderr, "import: %s section too large\n",
-                        sections[i]);
+                err("import: %s section too large\n", sections[i]);
                 return 1;
             }
             memcpy(buf, start, len);
@@ -99,10 +98,46 @@ int cmd_import(const char *path)
         }
     }
     if (!found) {
-        fprintf(stderr, "import: %s is not a gmk67ctl export file\n", path);
+        err("import: %s is not a gmk67ctl export file\n", path);
         return 1;
     }
     say("import: restored config, effect and per-key state from %s\n", path);
     say("re-apply to the keyboard with: gmk67ctl restore\n");
     return 0;
+}
+
+/* export/import take a single file argument (local state files only; no
+ * keyboard needed). */
+int cmd_export(const char *dev, int argc, char **argv)
+{
+    (void)dev;
+    for (int i = 1; i < argc; i++)
+        if (argv[i][0] == '-' && bad_opt("export", argv[i]))
+            return 1;
+    if (argc < 2) {
+        err("export needs a file\n");
+        return 1;
+    }
+    if (argc > 2) {
+        err("export takes a single file argument\n");
+        return 1;
+    }
+    return export_state(argv[1]);
+}
+
+int cmd_import(const char *dev, int argc, char **argv)
+{
+    (void)dev;
+    for (int i = 1; i < argc; i++)
+        if (argv[i][0] == '-' && bad_opt("import", argv[i]))
+            return 1;
+    if (argc < 2) {
+        err("import needs a file\n");
+        return 1;
+    }
+    if (argc > 2) {
+        err("import takes a single file argument\n");
+        return 1;
+    }
+    return import_state(argv[1]);
 }

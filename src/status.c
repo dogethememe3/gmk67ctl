@@ -5,7 +5,7 @@
 #include <stdint.h>
 #include <unistd.h>
 
-void cmd_list(void)
+void list_devices(void)
 {
     for_each_hidraw(cb_hidraw);
     if (!g_ndevs) {
@@ -20,24 +20,26 @@ void cmd_list(void)
         say("      %s\n", g_devs[i].product);
 }
 
-void cmd_keys(void)
+void list_keys(void)
 {
     for (int i = 0; i < NKEYS; i++)
         say("%-10s %d\n", KEYS[i].name, KEYS[i].idx);
 }
 
-void cmd_effects(void)
+void list_effects(void)
 {
     for (int i = 0; i < NEFFECTS; i++)
         say("%-10s %d\n", EFFECTS[i].name, EFFECTS[i].id);
 }
-void cmd_colors(void)
+
+void list_colors(void)
 {
     for (int i = 0; i < NCOLORS; i++)
         say("%-10s %d,%d,%d\n", COLORS[i].name, COLORS[i].rgb[0],
             COLORS[i].rgb[1], COLORS[i].rgb[2]);
 }
-int cmd_info(void)
+
+int show_info(void)
 {
     /* best-effort read: the vendor app polls 04 f5 + 9 pages */
     uint8_t area[AREA];
@@ -53,13 +55,64 @@ int cmd_info(void)
     return 0;
 }
 
+int cmd_list(const char *dev, int argc, char **argv)
+{
+    (void)dev;
+    for (int i = 1; i < argc; i++)
+        if (bad_opt("list", argv[i]))
+            return 1;
+    list_devices();
+    return 0;
+}
+
+int cmd_keys(const char *dev, int argc, char **argv)
+{
+    (void)dev;
+    for (int i = 1; i < argc; i++)
+        if (bad_opt("keys", argv[i]))
+            return 1;
+    list_keys();
+    return 0;
+}
+
+int cmd_effects(const char *dev, int argc, char **argv)
+{
+    (void)dev;
+    for (int i = 1; i < argc; i++)
+        if (bad_opt("effects", argv[i]))
+            return 1;
+    list_effects();
+    return 0;
+}
+
+int cmd_colors(const char *dev, int argc, char **argv)
+{
+    (void)dev;
+    for (int i = 1; i < argc; i++)
+        if (bad_opt("colors", argv[i]))
+            return 1;
+    list_colors();
+    return 0;
+}
+
+int cmd_info(const char *dev, int argc, char **argv)
+{
+    for (int i = 1; i < argc; i++)
+        if (bad_opt("info", argv[i]))
+            return 1;
+    fd = open_keyboard(dev);
+    if (fd < 0)
+        return 1;
+    return show_info();
+}
+
 int cmd_status(const char *dev)
 {
     if (dev) {
         /* a forced device must be openable, like every other command */
         int f = open_dev(dev);
         if (f < 0) {
-            fprintf(stderr, "cannot open %s: %s\n", dev, strerror(errno));
+            err("cannot open %s: %s\n", dev, strerror(errno));
             return 1;
         }
         close(f);

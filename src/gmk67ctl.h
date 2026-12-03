@@ -58,7 +58,8 @@ struct usage_def { const char *name; int usage; int media; };
 struct color_def { const char *name; int rgb[3]; };
 struct key_def { const char *name; int idx; };
 
-/* shared globals (fd and g_quiet defined in common.c, g_devs/g_ndevs in device.c) */
+/* shared globals (fd and g_quiet defined in common.c, g_devs/g_ndevs
+ * in device.c) */
 extern int fd;
 extern int g_quiet;
 extern struct found_dev g_devs[16];
@@ -82,7 +83,7 @@ int open_keyboard(const char *forced);
 /* transport (hid.c) */
 int report_set(const uint8_t r[RS]);
 int report_get(uint8_t r[RS]);
-int send(const uint8_t payload[], int len);
+int hid_send(const uint8_t payload[], int len);
 int txn_begin(void);
 int txn_end(void);
 
@@ -123,23 +124,56 @@ const struct usage_def *usage_by_name(const char *name);
 const char *color_name_by_rgb(int r, int g, int b);
 int parse_color(const char *s, int rgb[3]);
 
-/* commands */
-int cmd_light(const struct light_state *s);
-int cmd_perkey(int colors[NPERKEY][3], int have[NPERKEY], int brightness,
-               const int base_rgb[3]);
-int cmd_remap(int fn_layer, const char *pairs[], int np);
-int write_layer(int cmd_byte, uint8_t table[AREA]);
-int cmd_macro(const char *texts[64], int delays[64], int nslots);
-int cmd_reset(void);
-int cmd_restore(int perkey);
-int cmd_info(void);
+/* commands: each handler takes the command's argv (argv[0] is the command
+ * name) and returns a process exit code. Handlers that need the keyboard
+ * open it themselves with open_keyboard(). */
+int cmd_list(const char *dev, int argc, char **argv);
+int cmd_keys(const char *dev, int argc, char **argv);
+int cmd_effects(const char *dev, int argc, char **argv);
+int cmd_colors(const char *dev, int argc, char **argv);
+int cmd_info(const char *dev, int argc, char **argv);
+int cmd_light(const char *dev, int argc, char **argv);
+int cmd_perkey(const char *dev, int argc, char **argv);
+int cmd_remap(const char *dev, int argc, char **argv);
+int cmd_macro(const char *dev, int argc, char **argv);
+int cmd_reset(const char *dev, int argc, char **argv);
+int cmd_full_reset(const char *dev, int argc, char **argv);
+int cmd_restore(const char *dev, int argc, char **argv);
+int cmd_export(const char *dev, int argc, char **argv);
+int cmd_import(const char *dev, int argc, char **argv);
 int cmd_status(const char *dev);
-void cmd_list(void);
-void cmd_keys(void);
-void cmd_effects(void);
-void cmd_colors(void);
-int cmd_export(const char *path);
-int cmd_import(const char *path);
+
+/* command table (defined in help.c): the single source of truth for the
+ * command list. is_command(), the dispatch in main(), the usage summary
+ * and the completion files (checked by tests/test.c) all derive from it. */
+struct command_def {
+    const char *name;
+    const char *summary;
+    void (*help)(void);
+    int (*run)(const char *dev, int argc, char **argv);
+};
+extern const struct command_def commands[];
+extern const int ncommands;
+const struct command_def *command_by_name(const char *name);
+
+/* the device-side work of a command (called by the cmd_* handlers) */
+int send_light(const struct light_state *s);
+int send_perkey(int colors[NPERKEY][3], int have[NPERKEY], int brightness,
+                const int base_rgb[3]);
+int send_remap(int fn_layer, const char *pairs[], int np);
+int send_macro(const char *texts[64], int delays[64], int nslots);
+int write_layer(int cmd_byte, uint8_t table[AREA]);
+int reset_keyboard(void);
+int restore_state(int perkey);
+int show_info(void);
+void list_devices(void);
+void list_keys(void);
+void list_effects(void);
+void list_colors(void);
+int export_state(const char *path);
+int import_state(const char *path);
+int apply_perkey(int colors[NPERKEY][3], int have[NPERKEY],
+                 int brightness, const int base[3]);
 
 /* help (help.c) */
 void usage(void);
@@ -149,12 +183,13 @@ int is_command(const char *c);
 
 /* cli helpers (common.c) */
 void say(const char *fmt, ...);
+int err(const char *fmt, ...);
 const char *opt_value(int *i, int argc, char **argv, const char *opt);
 int is_opt(const char *arg, const char *short_form, const char *long_form);
-int opt_int(int *i, int argc, char **argv, const char *opt);
+int opt_int(int *i, int argc, char **argv, const char *opt, int *out);
 int parse_int(const char *s, int *out);
 int clampi(int v, int lo, int hi);
 int bad_opt(const char *cmd, const char *arg);
-void unknown_key(const char *key);
+int unknown_key(const char *key);
 
 #endif

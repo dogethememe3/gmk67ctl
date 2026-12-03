@@ -12,7 +12,7 @@
 #include <sys/stat.h>
 
 /* stubs for the hardware functions referenced by the included modules */
-int send(const uint8_t payload[], int len)
+int hid_send(const uint8_t payload[], int len)
 {
     (void)payload;
     (void)len;
@@ -41,6 +41,36 @@ int write_area(uint8_t cmd, uint8_t area[AREA])
     return 0;
 }
 
+/* device.c and area.c are not included: stub their entry points so the
+ * included modules (status.c, reset.c) link; no keyboard is ever opened in
+ * the tests. */
+struct found_dev g_devs[16];
+int g_ndevs = 0;
+int open_keyboard(const char *forced)
+{
+    (void)forced;
+    return -1;
+}
+int open_dev(const char *path)
+{
+    (void)path;
+    return -1;
+}
+void for_each_hidraw(void (*cb)(const char *name, int iface))
+{
+    (void)cb;
+}
+void cb_hidraw(const char *name, int iface)
+{
+    (void)name;
+    (void)iface;
+}
+int read_perkey_area(uint8_t area[AREA])
+{
+    (void)area;
+    return 1;
+}
+
 #include "../src/data.c"
 #include "../src/macro.c"
 #include "../src/state.c"
@@ -51,6 +81,8 @@ int write_area(uint8_t cmd, uint8_t area[AREA])
 #include "../src/light.c"
 #include "../src/perkey.c"
 #include "../src/remap.c"
+#include "../src/status.c"
+#include "../src/reset.c"
 
 /* ---- harness ---- */
 static int tests_run = 0;
@@ -584,7 +616,7 @@ static void test_export_import(void)
 
     /* export: all three sections, each with its exact content */
     snprintf(path, sizeof path, STATE_DIR "/export.txt");
-    TEST(cmd_export(path) == 0);
+    TEST(export_state(path) == 0);
     TEST(read_file(path, buf, sizeof buf) == 0);
     TEST(strstr(buf, "[config]\n") != NULL);
     TEST(strstr(buf, "[effect]\n") != NULL);
@@ -599,7 +631,7 @@ static void test_export_import(void)
     unlink(STATE_DIR "/gmk67ctl/config");
     unlink(STATE_DIR "/gmk67ctl/effect");
     unlink(STATE_DIR "/gmk67ctl/perkey");
-    TEST(cmd_import(path) == 0);
+    TEST(import_state(path) == 0);
     TEST(state_read("config", buf, sizeof buf) >= 0);
     TEST(strcmp(buf, "# comment\neffect = breath\nbrightness = 3\n") == 0);
     TEST(state_read("effect", buf, sizeof buf) >= 0);
@@ -611,10 +643,10 @@ static void test_export_import(void)
     unlink(STATE_DIR "/gmk67ctl/config");
     unlink(STATE_DIR "/gmk67ctl/effect");
     unlink(STATE_DIR "/gmk67ctl/perkey");
-    TEST(cmd_export(path) == 0);
+    TEST(export_state(path) == 0);
     TEST(read_file(path, buf, sizeof buf) == 0);
     TEST(strstr(buf, "[config]\n[effect]\n[perkey]\n") != NULL);
-    TEST(cmd_import(path) == 0);
+    TEST(import_state(path) == 0);
     TEST(state_read("config", buf, sizeof buf) < 0);
     TEST(state_read("effect", buf, sizeof buf) < 0);
     TEST(state_read("perkey", buf, sizeof buf) < 0);
@@ -626,7 +658,7 @@ static void test_export_import(void)
         fprintf(f, "hello world\n");
         fclose(f);
     }
-    TEST(cmd_import(path) == 1);
+    TEST(import_state(path) == 1);
 
     unlink(STATE_DIR "/export.txt");
     unlink(STATE_DIR "/notexport.txt");
@@ -693,6 +725,343 @@ static void test_is_command(void)
     TEST(is_command("status") == 0); /* not a command */
     TEST(is_command("xyz") == 0);
     TEST(is_command("") == 0);
+}
+
+static void test_command_table(void)
+{
+    TEST(ncommands > 0);
+    for (int i = 0; i < ncommands; i++) {
+        TEST(commands[i].name[0] != 0);
+        TEST(commands[i].summary[0] == ' '); /* usage block */
+        TEST(commands[i].help != NULL);
+        TEST(commands[i].run != NULL);
+        TEST(is_command(commands[i].name) == 1);
+        TEST(command_by_name(commands[i].name) == &commands[i]);
+    }
+    TEST(command_by_name("status") == NULL);
+    TEST(command_by_name("") == NULL);
+}
+
+/* ---- completion files: must stay in sync with the command table ---- */
+
+static int read_completion_file(const char *path, char *buf, size_t n)
+{
+    FILE *f = fopen(path, "r");
+    if (!f)
+        return -1;
+    size_t len = fread(buf, 1, n - 1, f);
+    fclose(f);
+    buf[len] = 0;
+    return (int)len;
+}
+
+/* True when word appears in buf as a whole name: not part of a longer
+ * identifier (a hyphen is part of a name, so "reset" does not match
+ * "full-reset"). */
+static int buf_has_word(const char *buf, size_t n, const char *word)
+{
+    size_t wlen = strlen(word);
+    for (size_t i = 0; i + wlen <= n; i++) {
+        if (memcmp(buf + i, word, wlen) != 0)
+            continue;
+        int pre_ok = i == 0 ||
+            !strchr("abcdefghijklmnopqrstuvwxyz0123456789_-", buf[i - 1]);
+        int post_ok = i + wlen >= n ||
+            !strchr("abcdefghijklmnopqrstuvwxyz0123456789_-", buf[i + wlen]);
+        if (pre_ok && post_ok)
+            return 1;
+    }
+    return 0;
+}
+
+static void test_completions_consistency(void)
+{
+    static const char *files[3] = {
+        "completions/bash/gmk67ctl",
+        "completions/zsh/_gmk67ctl",
+        "completions/fish/gmk67ctl.fish",
+    };
+    char buf[65536] = { 0 };
+    for (int i = 0; i < ncommands; i++) {
+        const char *name = commands[i].name;
+        for (int f = 0; f < 3; f++) {
+            if (read_completion_file(files[f], buf, sizeof buf) < 0)
+                TEST(0);
+            else
+                TEST(buf_has_word(buf, strlen(buf), name));
+        }
+    }
+}
+
+/* bash: the command list in the first COMPREPLY must be exactly the table
+ * names plus the global flags. */
+static void test_bash_completion_commands(void)
+{
+    char buf[65536] = { 0 };
+    if (read_completion_file("completions/bash/gmk67ctl", buf, sizeof buf) < 0)
+        TEST(0);
+    const char *start = strstr(buf, "\"list keys");
+    if (!start) {
+        TEST(0);
+        return;
+    }
+    start++;
+    const char *end = strchr(start, '"');
+    if (!end) {
+        TEST(0);
+        return;
+    }
+    int n = 0;
+    const char *p = start;
+    while (p < end) {
+        while (p < end && (*p == ' ' || *p == '\n'))
+            p++;
+        if (p >= end)
+            break;
+        if (*p == '\\') {
+            /* shell line continuation: not part of the runtime string */
+            p++;
+            if (*p == '\n')
+                p++;
+            continue;
+        }
+        const char *tok = p;
+        while (p < end && *p != ' ' && *p != '\n' && *p != '\\')
+            p++;
+        size_t len = (size_t)(p - tok);
+        char name[64] = { 0 };
+        if (len >= sizeof name) {
+            TEST(0);
+            break;
+        }
+        memcpy(name, tok, len);
+        int ok = command_by_name(name) != NULL ||
+            !strcmp(name, "-d") || !strcmp(name, "--device") ||
+            !strcmp(name, "-q") || !strcmp(name, "--quiet") ||
+            !strcmp(name, "-h") || !strcmp(name, "--help");
+        TEST(ok);
+        n++;
+    }
+    TEST(n == ncommands + 6);
+}
+
+/* zsh: every 'name:description' entry of the _describe block is a table
+ * name. */
+static void test_zsh_completion_commands(void)
+{
+    char buf[65536] = { 0 };
+    if (read_completion_file("completions/zsh/_gmk67ctl", buf, sizeof buf) < 0)
+        TEST(0);
+    const char *p = strstr(buf, "_describe -t commands");
+    if (!p) {
+        TEST(0);
+        return;
+    }
+    p += strlen("_describe -t commands");
+    int n = 0;
+    while (*p) {
+        /* the title entry ('gmk67ctl command') is on the same line as
+         * _describe; skip to the next line, then parse one entry per line
+         * (each line: whitespace, then 'name:desc') until the block ends */
+        while (*p && *p != '\n')
+            p++;
+        if (!*p)
+            break;
+        p++;
+        while (*p && (*p == ' ' || *p == '\t'))
+            p++;
+        if (*p != '\'')
+            break; /* end of the _describe block */
+        p++;
+        const char *colon = strchr(p, ':');
+        if (!colon)
+            break;
+        size_t len = (size_t)(colon - p);
+        char name[64] = { 0 };
+        if (len >= sizeof name) {
+            TEST(0);
+            break;
+        }
+        memcpy(name, p, len);
+        name[len] = 0;
+        TEST(command_by_name(name) != NULL);
+        n++;
+    }
+    TEST(n == ncommands);
+}
+
+/* fish: every subcommand line's -a name is a table name. */
+static void test_fish_completion_commands(void)
+{
+    char buf[65536] = { 0 };
+    if (read_completion_file("completions/fish/gmk67ctl.fish", buf,
+                             sizeof buf) < 0)
+        TEST(0);
+    static const char prefix[] =
+        "complete -c gmk67ctl -n \"__fish_use_subcommand\" -f -a ";
+    int n = 0;
+    const char *p = buf;
+    while ((p = strstr(p, prefix)) != NULL) {
+        const char *name = p + strlen(prefix);
+        size_t len = 0;
+        while (name[len] && !strchr(" \t", name[len]))
+            len++;
+        char cmd[64] = { 0 };
+        if (len >= sizeof cmd) {
+            TEST(0);
+            break;
+        }
+        memcpy(cmd, name, len);
+        TEST(command_by_name(cmd) != NULL);
+        n++;
+        p += strlen(prefix);
+    }
+    TEST(n == ncommands);
+}
+
+/* ---- CLI parsing (light.c / perkey.c / remap.c / macro.c) ---- */
+
+static void test_parse_light_args(void)
+{
+    struct light_opts o;
+
+    memset(&o, 0, sizeof o);
+    char *a[] = { "light", "-e", "breath", "-b", "3" };
+    TEST(parse_light_args(5, a, &o) == 0);
+    TEST(o.set_e && o.set_b);
+    TEST(o.ls.brightness == 3);
+    TEST(o.ls.effect == effect_by_name("breath")->id);
+    TEST(!o.set_s && !o.set_d && !o.set_r && !o.have_color);
+    TEST(strcmp(o.effect_str, "breath") == 0);
+
+    /* out-of-range values are hard errors, not clamps */
+    memset(&o, 0, sizeof o);
+    char *b[] = { "light", "-b", "17" };
+    TEST(parse_light_args(3, b, &o) == 1);
+    char *c[] = { "light", "-b", "-1" };
+    TEST(parse_light_args(3, c, &o) == 1);
+    char *d[] = { "light", "-s", "17" };
+    TEST(parse_light_args(3, d, &o) == 1);
+    char *e[] = { "light", "-d", "4" };
+    TEST(parse_light_args(3, e, &o) == 1);
+    char *f[] = { "light", "-s", "abc" };
+    TEST(parse_light_args(3, f, &o) == 1);
+    char *g[] = { "light", "-b" };
+    TEST(parse_light_args(2, g, &o) == 1);
+    char *h[] = { "light", "-x" };
+    TEST(parse_light_args(2, h, &o) == 1);
+    char *i2[] = { "light", "-e", "nope" };
+    TEST(parse_light_args(3, i2, &o) == 1);
+    char *j[] = { "light", "-c", "nope" };
+    TEST(parse_light_args(3, j, &o) == 1);
+}
+
+static void test_parse_perkey_args(void)
+{
+    struct perkey_opts o;
+    const int ia = key_index("a");
+    const int is_ = key_index("s");
+
+    memset(&o, 0, sizeof o);
+    char *a[] = { "per-key", "-k", "a=red" };
+    TEST(parse_perkey_args(3, a, &o) == 0);
+    TEST(o.new_keys == 1);
+    TEST(o.have[ia]);
+    TEST(o.colors[ia][0] == 255 && o.colors[ia][1] == 0 &&
+         o.colors[ia][2] == 0);
+
+    /* a ','-separated key list shares one color */
+    memset(&o, 0, sizeof o);
+    char *b[] = { "per-key", "-k", "a,s=blue" };
+    TEST(parse_perkey_args(3, b, &o) == 0);
+    TEST(o.new_keys == 2);
+    TEST(o.have[ia] && o.have[is_]);
+
+    /* --all */
+    memset(&o, 0, sizeof o);
+    char *c[] = { "per-key", "--all", "white" };
+    TEST(parse_perkey_args(3, c, &o) == 0);
+    TEST(o.new_keys == 1);
+    TEST(o.have[ia]);
+
+    /* multiple -k arguments, tokens spread across the command line */
+    memset(&o, 0, sizeof o);
+    char *d[] = { "per-key", "-k", "a=red", "s=blue" };
+    TEST(parse_perkey_args(4, d, &o) == 0);
+    TEST(o.new_keys == 2);
+    TEST(o.have[ia] && o.have[is_]);
+
+    /* errors */
+    memset(&o, 0, sizeof o);
+    char *e[] = { "per-key", "-b", "17" };
+    TEST(parse_perkey_args(3, e, &o) == 1);
+    char *f[] = { "per-key", "-k", "nope=red" };
+    TEST(parse_perkey_args(3, f, &o) == 1);
+    char *g[] = { "per-key", "-k", "a=zzz" };
+    TEST(parse_perkey_args(3, g, &o) == 1);
+    char *h[] = { "per-key", "-k" };
+    TEST(parse_perkey_args(2, h, &o) == 1);
+    char *i2[] = { "per-key", "-x" };
+    TEST(parse_perkey_args(2, i2, &o) == 1);
+}
+
+static void test_parse_remap_args(void)
+{
+    struct remap_opts o;
+
+    memset(&o, 0, sizeof o);
+    char *a[] = { "remap", "-l", "fn", "-k", "a=b" };
+    TEST(parse_remap_args(5, a, &o) == 0);
+    TEST(o.fn_layer == 1 && o.np == 1);
+    TEST(strcmp(o.pairs[0], "a=b") == 0);
+
+    memset(&o, 0, sizeof o);
+    char *b[] = { "remap", "-l", "top", "-k", "a=b", "-k", "c=none" };
+    TEST(parse_remap_args(7, b, &o) == 0);
+    TEST(o.fn_layer == 0 && o.np == 2);
+
+    memset(&o, 0, sizeof o);
+    char *c[] = { "remap", "-l", "zzz", "-k", "a=b" };
+    TEST(parse_remap_args(5, c, &o) == 1);
+    char *d[] = { "remap", "-k" };
+    TEST(parse_remap_args(2, d, &o) == 1);
+    char *e[] = { "remap", "-x", "a=b" };
+    TEST(parse_remap_args(3, e, &o) == 1);
+}
+
+static void test_parse_macro_args(void)
+{
+    struct macro_opts o;
+
+    memset(&o, 0, sizeof o);
+    char *a[] = { "macro", "-k", "a", "-t", "hello", "-d", "100" };
+    TEST(parse_macro_args(7, a, &o) == 0);
+    TEST(o.nslots == 1);
+    TEST(strcmp(o.texts[0], "hello") == 0);
+    TEST(o.delays[0] == 100);
+
+    /* two slots in order */
+    memset(&o, 0, sizeof o);
+    char *b[] = { "macro",
+                  "-k", "a", "-t", "hi",
+                  "-k", "b", "-t", "bye", "-d", "50" };
+    TEST(parse_macro_args(11, b, &o) == 0);
+    TEST(o.nslots == 2);
+    TEST(strcmp(o.texts[1], "bye") == 0);
+    TEST(o.delays[1] == 50);
+
+    /* errors */
+    memset(&o, 0, sizeof o);
+    char *c[] = { "macro", "-t", "hello" };
+    TEST(parse_macro_args(3, c, &o) == 1);
+    char *d[] = { "macro", "-d", "100" };
+    TEST(parse_macro_args(3, d, &o) == 1);
+    char *e[] = { "macro", "-k", "a", "-t", "hi", "-d", "70000" };
+    TEST(parse_macro_args(7, e, &o) == 1);
+    char *f[] = { "macro", "-k", "nope", "-t", "hi" };
+    TEST(parse_macro_args(5, f, &o) == 1);
+    char *g[] = { "macro", "-k", "a" };
+    TEST(parse_macro_args(3, g, &o) == 1);
 }
 
 /* ---- light.c / perkey.c / remap.c: exact HID page & area encoding ----
@@ -812,6 +1181,15 @@ int main(void)
     test_export_import();
     test_light_state();
     test_is_command();
+    test_command_table();
+    test_completions_consistency();
+    test_bash_completion_commands();
+    test_zsh_completion_commands();
+    test_fish_completion_commands();
+    test_parse_light_args();
+    test_parse_perkey_args();
+    test_parse_remap_args();
+    test_parse_macro_args();
     test_build_light_page();
     test_build_perkey_area();
     test_build_perkey_mode_page();
