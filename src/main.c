@@ -125,6 +125,20 @@ int main(int argc, char **argv)
         cmd_colors();
         return 0;
     }
+    if (!strcmp(cmd, "export") || !strcmp(cmd, "import")) {
+        /* local state files only; no keyboard needed */
+        if (i >= argc) {
+            fprintf(stderr, "%s needs a file\n", cmd);
+            return 1;
+        }
+        if (i + 1 < argc) {
+            fprintf(stderr, "%s takes a single file argument\n", cmd);
+            return 1;
+        }
+        if (!strcmp(cmd, "export"))
+            return cmd_export(argv[i]);
+        return cmd_import(argv[i]);
+    }
 
     fd = open_keyboard(dev);
     /* full-reset handles a missing keyboard itself (its host-side half, the

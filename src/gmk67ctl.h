@@ -136,6 +136,8 @@ void cmd_list(void);
 void cmd_keys(void);
 void cmd_effects(void);
 void cmd_colors(void);
+int cmd_export(const char *path);
+int cmd_import(const char *path);
 
 /* help (help.c) */
 void usage(void);

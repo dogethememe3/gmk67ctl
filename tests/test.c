@@ -30,6 +30,8 @@ int send_pages(uint8_t cmd, const uint8_t area[AREA])
 #include "../src/state.c"
 #include "../src/config.c"
 #include "../src/help.c"
+#include "../src/common.c"
+#include "../src/export.c"
 
 /* ---- harness ---- */
 static int tests_run = 0;
@@ -475,6 +477,81 @@ static void test_config_save(void)
     TEST(strstr(buf, "effect = breath\n") != NULL);
 }
 
+static void test_export_import(void)
+{
+    char path[1024];
+    char buf[1024];
+
+    /* seed known state files */
+    unlink(STATE_DIR "/gmk67ctl/config");
+    unlink(STATE_DIR "/gmk67ctl/effect");
+    unlink(STATE_DIR "/gmk67ctl/perkey");
+    FILE *f = fopen(STATE_DIR "/gmk67ctl/config", "w");
+    if (f) {
+        fprintf(f, "# comment\neffect = breath\nbrightness = 3\n");
+        fclose(f);
+    }
+    f = fopen(STATE_DIR "/gmk67ctl/effect", "w");
+    if (f) {
+        fprintf(f, "12 235 2 58 0 3 1 1\n");
+        fclose(f);
+    }
+    f = fopen(STATE_DIR "/gmk67ctl/perkey", "w");
+    if (f) {
+        fprintf(f, "brightness 15\nbase 255 255 255\n56 255 0 0\n");
+        fclose(f);
+    }
+
+    /* export: all three sections, each with its exact content */
+    snprintf(path, sizeof path, STATE_DIR "/export.txt");
+    TEST(cmd_export(path) == 0);
+    TEST(read_file(path, buf, sizeof buf) == 0);
+    TEST(strstr(buf, "[config]\n") != NULL);
+    TEST(strstr(buf, "[effect]\n") != NULL);
+    TEST(strstr(buf, "[perkey]\n") != NULL);
+    TEST(strstr(buf, "# comment\n") != NULL);
+    TEST(strstr(buf, "effect = breath\n") != NULL);
+    TEST(strstr(buf, "12 235 2 58 0 3 1 1\n") != NULL);
+    TEST(strstr(buf, "brightness 15\n") != NULL);
+    TEST(strstr(buf, "56 255 0 0\n") != NULL);
+
+    /* import into a clean dir restores the exact content */
+    unlink(STATE_DIR "/gmk67ctl/config");
+    unlink(STATE_DIR "/gmk67ctl/effect");
+    unlink(STATE_DIR "/gmk67ctl/perkey");
+    TEST(cmd_import(path) == 0);
+    TEST(state_read("config", buf, sizeof buf) >= 0);
+    TEST(strcmp(buf, "# comment\neffect = breath\nbrightness = 3\n") == 0);
+    TEST(state_read("effect", buf, sizeof buf) >= 0);
+    TEST(strcmp(buf, "12 235 2 58 0 3 1 1\n") == 0);
+    TEST(state_read("perkey", buf, sizeof buf) >= 0);
+    TEST(strcmp(buf, "brightness 15\nbase 255 255 255\n56 255 0 0\n") == 0);
+
+    /* no state files: sections present but empty; import removes the files */
+    unlink(STATE_DIR "/gmk67ctl/config");
+    unlink(STATE_DIR "/gmk67ctl/effect");
+    unlink(STATE_DIR "/gmk67ctl/perkey");
+    TEST(cmd_export(path) == 0);
+    TEST(read_file(path, buf, sizeof buf) == 0);
+    TEST(strstr(buf, "[config]\n[effect]\n[perkey]\n") != NULL);
+    TEST(cmd_import(path) == 0);
+    TEST(state_read("config", buf, sizeof buf) < 0);
+    TEST(state_read("effect", buf, sizeof buf) < 0);
+    TEST(state_read("perkey", buf, sizeof buf) < 0);
+
+    /* a file that is not an export is rejected */
+    snprintf(path, sizeof path, STATE_DIR "/notexport.txt");
+    f = fopen(path, "w");
+    if (f) {
+        fprintf(f, "hello world\n");
+        fclose(f);
+    }
+    TEST(cmd_import(path) == 1);
+
+    unlink(STATE_DIR "/export.txt");
+    unlink(STATE_DIR "/notexport.txt");
+}
+
 static void test_light_state(void)
 {
     struct light_state st = {
@@ -519,6 +596,8 @@ static void test_is_command(void)
     TEST(is_command("light") == 1);
     TEST(is_command("full-reset") == 1);
     TEST(is_command("restore") == 1);
+    TEST(is_command("export") == 1);
+    TEST(is_command("import") == 1);
     TEST(is_command("status") == 0); /* not a command */
     TEST(is_command("xyz") == 0);
     TEST(is_command("") == 0);
@@ -543,6 +622,7 @@ int main(void)
     test_perkey_all_keys();
     test_config();
     test_config_save();
+    test_export_import();
     test_light_state();
     test_is_command();
 

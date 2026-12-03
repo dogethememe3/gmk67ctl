@@ -111,6 +111,14 @@ void cmd_help(const char *cmd)
         puts("gmk67ctl full-reset\n\n  Same as `reset`, but also removes all saved state in\n  ~/.config/gmk67ctl/ (effect and per-key state files and their\n  directory), so the status output goes back to \"none set\".\n\n  Works without a keyboard: the keyboard is only reset when one\n  is found; the saved state is removed either way.\n\n  -h, --help          show this help");
     } else if (!strcmp(cmd, "restore")) {
         puts("gmk67ctl restore [--no-per-key]\n\n  Re-apply the last lighting state saved in\n  ~/.config/gmk67ctl/ to the keyboard, including per-key\n  colors (applied last, so the keyboard ends up in per-key mode\n  when per-key state is saved).\n\n  --no-per-key        restore the lighting only, skip per-key colors\n  -h, --help          show this help");
+    } else if (!strcmp(cmd, "export")) {
+        puts("gmk67ctl export <file>\n\n  Export the saved state (config, effect and per-key colors)\n"
+             "to a file. Remap and macros live only in the keyboard and\n"
+             "are not included.\n\n  -h, --help          show this help");
+    } else if (!strcmp(cmd, "import")) {
+        puts("gmk67ctl import <file>\n\n  Import the saved state (config, effect and per-key colors)\n"
+             "from a file. Remap and macros live only in the keyboard and\n"
+             "are not included. Re-apply to the keyboard with `gmk67ctl restore`.\n\n  -h, --help          show this help");
     }
 }
 void usage(void)
@@ -166,6 +174,9 @@ void usage(void)
         "                                saved in ~/.config/gmk67ctl/, including\n"
         "                                per-key colors; --no-per-key skips the\n"
         "                                per-key colors\n"
+        "  export <file>                 export saved state (config, effect and\n"
+        "                                per-key colors) to a file\n"
+        "  import <file>                 import saved state from a file\n"
         "\n"
         "notes:\n"
         "  The keyboard cannot report its lighting state, so gmk67ctl\n"
@@ -180,5 +191,6 @@ int is_command(const char *c)
            !strcmp(c, "colors") || !strcmp(c, "info") ||
            !strcmp(c, "light") || !strcmp(c, "remap") ||
            !strcmp(c, "macro") || !strcmp(c, "reset") ||
-           !strcmp(c, "full-reset") || !strcmp(c, "restore");
+           !strcmp(c, "full-reset") || !strcmp(c, "restore") ||
+           !strcmp(c, "export") || !strcmp(c, "import");
 }
