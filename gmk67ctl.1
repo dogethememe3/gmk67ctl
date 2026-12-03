@@ -193,6 +193,24 @@ ends up in per-key custom mode when per-key state is saved). Missing state
 is skipped with a note.
 .B \-\-no-per-key
 restore the lighting only, skip the per-key colors.
+.TP
+.B export
+.BI <file>
+Export the saved state \- the
+.B config
+,
+.B effect
+and
+.B per-key
+state files \- to a file. Remap and macros live only in the keyboard and are
+not included. Works without a keyboard.
+.TP
+.B import
+.BI <file>
+Import the saved state (config, effect and per-key) from a file. Remap and
+macros are not included. Re-apply to the keyboard with
+.B restore .
+Works without a keyboard.
 .SH EXAMPLES
 .TP
 Lighting effect (breathing blue):

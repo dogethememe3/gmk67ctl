@@ -24,6 +24,8 @@ verified on hardware.
     gmk67ctl reset [--per-key]         restore defaults; --per-key only clears per-key
     gmk67ctl restore [--no-per-key]    re-apply last saved lighting state
     gmk67ctl full-reset                restore defaults and remove saved state
+    gmk67ctl export <file>             export saved state (config, effect, per-key)
+    gmk67ctl import <file>             import saved state from a file
 
 Global flags: `-d /dev/hidrawN` (specific device), `-h` (help), `-q` (quiet,
 anywhere on the command line).
@@ -35,6 +37,9 @@ Behavior notes:
   change. `--base` fills keys without a custom color.
 - A `remap` write replaces the whole layer table — unlisted keys return to
   their default function.
+- `export`/`import` cover the saved state (config, effect, per-key). Remap and
+  macros live only in the keyboard (the stock firmware ignores macros), so they
+  are not included; `import` restores the files, `restore` re-applies them.
 
 Full option reference: `man gmk67ctl`.
 

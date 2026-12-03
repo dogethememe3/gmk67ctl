@@ -64,7 +64,9 @@ _gmk67ctl() {
             'macro:Write text macros' \
             'reset:Restore defaults, clear macros' \
             'full-reset:Restore factory defaults and remove all saved state' \
-            'restore:Re-apply last saved lighting state'
+            'restore:Re-apply last saved lighting state' \
+            'export:Export saved state to a file' \
+            'import:Import saved state from a file'
         ;;
     arg)
         local cmd=${words[1]}
@@ -143,6 +145,22 @@ _gmk67ctl() {
                 '--per-key[also restore per-key colors]' \
                 '-h[show restore options]' \
                 '--help[show restore options]' \
+                '-q[suppress informational output]' \
+                '--quiet[suppress informational output]'
+            ;;
+        export)
+            _arguments \
+                '1:file:_files' \
+                '-h[show export options]' \
+                '--help[show export options]' \
+                '-q[suppress informational output]' \
+                '--quiet[suppress informational output]'
+            ;;
+        import)
+            _arguments \
+                '1:file:_files' \
+                '-h[show import options]' \
+                '--help[show import options]' \
                 '-q[suppress informational output]' \
                 '--quiet[suppress informational output]'
             ;;

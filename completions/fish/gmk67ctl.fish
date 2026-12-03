@@ -82,15 +82,18 @@ complete -c gmk67ctl -n "__fish_use_subcommand" -f -a macro  -d "Write text macr
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a reset  -d "Restore defaults, clear macros"
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a full-reset -d "Restore factory defaults and remove all saved state"
 complete -c gmk67ctl -n "__fish_use_subcommand" -f -a restore -d "Re-apply last saved lighting state"
+complete -c gmk67ctl -n "__fish_use_subcommand" -f -a export -d "Export saved state to a file"
+complete -c gmk67ctl -n "__fish_use_subcommand" -f -a import -d "Import saved state from a file"
 
 # global flags
 complete -c gmk67ctl -s d -l device -d "Open this device" -r -a "(__fish_complete_path /dev/hidraw*)"
 complete -c gmk67ctl -f -s q -l quiet  -d "Suppress informational output"
 complete -c gmk67ctl -f -s h -l help   -d "Show usage"
 
-# gmk67ctl takes no file arguments anywhere (the device path is handled by
-# the -d option below), so disable file completion globally: with zero word
-# candidates fish would otherwise fall back to inserting file paths.
+# gmk67ctl takes no file arguments anywhere except export/import (the device
+# path is handled by the -d option above), so disable file completion globally:
+# with zero word candidates fish would otherwise fall back to inserting file
+# paths. export/import re-enable file completion for their <file> argument.
 complete -c gmk67ctl -f
 
 # True when the line has `light` but not `per-key`. A `complete -n` condition
@@ -165,3 +168,14 @@ complete -c gmk67ctl -n "__fish_seen_subcommand_from restore" -f \
     -l per-key -d "Also restore per-key colors"
 complete -c gmk67ctl -n "__fish_seen_subcommand_from restore" -f \
     -s h -l help -d "Show restore options"
+
+# export / import: take a single <file> argument (no other options; -q and
+# -h are global flags defined above). The <file> completes as a path.
+complete -c gmk67ctl -n "__fish_seen_subcommand_from export" -f \
+    -a "(__fish_complete_path)"
+complete -c gmk67ctl -n "__fish_seen_subcommand_from export" -f \
+    -s h -l help -d "Show export options"
+complete -c gmk67ctl -n "__fish_seen_subcommand_from import" -f \
+    -a "(__fish_complete_path)"
+complete -c gmk67ctl -n "__fish_seen_subcommand_from import" -f \
+    -s h -l help -d "Show import options"

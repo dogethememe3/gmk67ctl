@@ -26,6 +26,7 @@ _gmk67ctl() {
         fi
         COMPREPLY=( $(compgen -W \
             "list keys effects colors info light remap macro reset full-reset restore \
+            export import \
             -d --device -q --quiet -h --help" -- "$cur") )
         return 0
     fi
@@ -106,6 +107,9 @@ _gmk67ctl() {
         return 0 ;;
     restore)
         COMPREPLY=( $(compgen -W "--per-key -h --help -q --quiet" -- "$cur") )
+        return 0 ;;
+    export|import)
+        COMPREPLY=( $(compgen -f -- "$cur") )
         return 0 ;;
     esac
     return 0
