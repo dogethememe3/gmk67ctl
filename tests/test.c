@@ -1175,6 +1175,61 @@ static void test_fill_table(void)
          table[58 * 4 + 2] == 0 && table[58 * 4 + 3] == 0);
 }
 
+/* ---- status.c ---- */
+
+/* Run list_devices() with stdout redirected to a pipe and return its
+ * output (NUL-terminated) in buf; -1 on failure. */
+static int capture_list_devices(char *buf, int cap)
+{
+    int fds[2], saved, n;
+
+    fflush(stdout);
+    if (pipe(fds))
+        return -1;
+    saved = dup(STDOUT_FILENO);
+    dup2(fds[1], STDOUT_FILENO);
+    close(fds[1]);
+    list_devices();
+    fflush(stdout);
+    dup2(saved, STDOUT_FILENO);
+    close(saved);
+    n = (int)read(fds[0], buf, cap - 1);
+    close(fds[0]);
+    if (n >= 0)
+        buf[n] = 0;
+    return n;
+}
+
+static void test_list_devices(void)
+{
+    char out[1024];
+
+    g_ndevs = 0;
+    TEST(capture_list_devices(out, sizeof out) > 0 &&
+         strcmp(out, "no GMK67 devices found\n") == 0);
+
+    /* one line per device, and no blank line when the product is
+     * unknown (the sysfs product attribute may not exist) */
+    g_ndevs = 2;
+    snprintf(g_devs[0].path, sizeof g_devs[0].path, "/dev/hidraw6");
+    g_devs[0].iface = 1;
+    g_devs[0].product[0] = 0;
+    snprintf(g_devs[1].path, sizeof g_devs[1].path, "/dev/hidraw5");
+    g_devs[1].iface = 0;
+    g_devs[1].product[0] = 0;
+    TEST(capture_list_devices(out, sizeof out) > 0 &&
+         strcmp(out, "/dev/hidraw6  (interface 1)\n"
+                     "/dev/hidraw5  (interface 0, vendor channel)\n") == 0);
+
+    /* a known product follows the interface info on the same line */
+    snprintf(g_devs[1].product, sizeof g_devs[1].product, "GMK67");
+    TEST(capture_list_devices(out, sizeof out) > 0 &&
+         strcmp(out, "/dev/hidraw6  (interface 1)\n"
+                     "/dev/hidraw5  (interface 0, vendor channel)  GMK67\n") == 0);
+
+    g_ndevs = 0;
+}
+
 int main(void)
 {
     setenv("XDG_CONFIG_HOME", STATE_DIR, 1);
@@ -1212,6 +1267,7 @@ int main(void)
     test_build_perkey_area();
     test_build_perkey_mode_page();
     test_fill_table();
+    test_list_devices();
 
     state_cleanup();
 

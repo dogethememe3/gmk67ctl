@@ -13,11 +13,9 @@ void list_devices(void)
         return;
     }
     for (int i = 0; i < g_ndevs; i++)
-        say("%s  (interface %d%s%s)\n", g_devs[i].path, g_devs[i].iface,
+        say("%s  (interface %d%s)%s%s\n", g_devs[i].path, g_devs[i].iface,
             g_devs[i].iface == 0 ? ", vendor channel" : "",
-            g_devs[i].product[0] ? " - " : "");
-    for (int i = 0; i < g_ndevs; i++)
-        say("      %s\n", g_devs[i].product);
+            g_devs[i].product[0] ? "  " : "", g_devs[i].product);
 }
 
 void list_keys(void)
