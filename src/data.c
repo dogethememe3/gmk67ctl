@@ -192,7 +192,10 @@ int parse_color(const char *s, int rgb[3])
             return 0;
         }
     }
-    if (sscanf(s, "%d,%d,%d", &rgb[0], &rgb[1], &rgb[2]) != 3)
+    /* the trailing %c fails the match when anything follows the third
+     * component, so "255,0,0abc" is rejected instead of truncated */
+    char extra;
+    if (sscanf(s, "%d,%d,%d%c", &rgb[0], &rgb[1], &rgb[2], &extra) != 3)
         goto bad;
     for (int i = 0; i < 3; i++)
         if (rgb[i] < 0 || rgb[i] > 255)

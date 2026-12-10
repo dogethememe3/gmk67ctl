@@ -127,6 +127,10 @@ static void test_parse_color(void)
     TEST(parse_color("300,0,0", rgb) == -1);
     TEST(parse_color("-1,0,0", rgb) == -1);
     TEST(parse_color("1,2", rgb) == -1);
+    /* trailing garbage after the third component is rejected */
+    TEST(parse_color("255,0,0abc", rgb) == -1);
+    TEST(parse_color("1,2,3,", rgb) == -1);
+    TEST(parse_color("1,2,3 4", rgb) == -1);
 }
 
 static void test_key_index(void)
