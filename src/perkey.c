@@ -105,7 +105,9 @@ static int parse_perkey_args(int argc, char **argv, struct perkey_opts *o)
                      * still use ',' for R,G,B because we split on the
                      * last '=' first */
                     char *start = tok;
-                    while (start < eq) {
+                    /* <= so an empty key part ("=red", "a,=red") is
+                     * still checked and rejected by key_index() */
+                    while (start <= eq) {
                         char *sep = memchr(start, ',', eq - start);
                         char *end = sep ? sep : eq;
                         char key[32];

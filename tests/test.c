@@ -1007,6 +1007,11 @@ static void test_parse_perkey_args(void)
     TEST(parse_perkey_args(2, h, &o) == 1);
     char *i2[] = { "per-key", "-x" };
     TEST(parse_perkey_args(2, i2, &o) == 1);
+    /* an empty key name is rejected, not silently skipped */
+    char *j[] = { "per-key", "-k", "=red" };
+    TEST(parse_perkey_args(3, j, &o) == 1);
+    char *k[] = { "per-key", "-k", "a,=red" };
+    TEST(parse_perkey_args(3, k, &o) == 1);
 }
 
 static void test_parse_remap_args(void)
