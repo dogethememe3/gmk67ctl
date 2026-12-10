@@ -217,6 +217,8 @@ static int parse_macro_args(int argc, char **argv, struct macro_opts *o)
                 return 1;
             }
             o->delays[o->nslots - 1] = d;
+        } else {
+            return bad_opt("macro", argv[i]);
         }
         i++;
     }

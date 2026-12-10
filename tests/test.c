@@ -1066,6 +1066,11 @@ static void test_parse_macro_args(void)
     TEST(parse_macro_args(5, f, &o) == 1);
     char *g[] = { "macro", "-k", "a" };
     TEST(parse_macro_args(3, g, &o) == 1);
+    /* unknown options and stray arguments are rejected */
+    char *h[] = { "macro", "-k", "a", "-t", "hi", "--bogus" };
+    TEST(parse_macro_args(6, h, &o) == 1);
+    char *j[] = { "macro", "hello" };
+    TEST(parse_macro_args(2, j, &o) == 1);
 }
 
 /* ---- light.c / perkey.c / remap.c: exact HID page & area encoding ----
