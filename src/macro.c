@@ -138,7 +138,7 @@ static int build_macro_area(uint8_t area[AREA], const char *texts[64],
         area[s * 2] = pos & 0xff;
         area[s * 2 + 1] = (pos >> 8) & 0xff;
         area[pos] = (uint8_t)items;
-        pos++;
+        pos += 10;  /* header: count byte + 9 reserved zero bytes */
         for (int k = 0; k < n; k++) {
             if (k) {
                 int d = delays[s] > MIN_DELAY ? delays[s] : MIN_DELAY;

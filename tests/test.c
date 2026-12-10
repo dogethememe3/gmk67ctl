@@ -280,22 +280,26 @@ static void test_build_macro_area(void)
     int delays[64];
 
     /* one macro "a", no delay (falls back to MIN_DELAY).
-     * Layout: offset at 0..1, then at MACRO_BASE: items byte,
-     * event, delay (6 bytes), event. */
+     * Layout: offset at 0..1, then at MACRO_BASE: items byte, 9 zero
+     * bytes, event, delay (6 bytes), event. */
     texts[0] = "a";
     delays[0] = 0;
     TEST(build_macro_area(area, texts, delays, 1) == 0);
     TEST(area[0] == (MACRO_BASE & 0xff) &&
          area[1] == ((MACRO_BASE >> 8) & 0xff));  /* offset -> 400 */
     TEST(area[MACRO_BASE] == 3);                  /* 3 items */
-    TEST(area[MACRO_BASE + 1] == 0x04 &&
-         area[MACRO_BASE + 2] == 0xb0);           /* a down */
-    TEST(area[MACRO_BASE + 3] == MIN_DELAY &&
-         area[MACRO_BASE + 4] == 0 &&
-         area[MACRO_BASE + 5] == 0 &&
-         area[MACRO_BASE + 6] == 0x50);           /* delay */
-    TEST(area[MACRO_BASE + 9] == 0x04 &&
-         area[MACRO_BASE + 10] == 0x30);          /* a up */
+    for (int k = 1; k < 10; k++)
+        TEST(area[MACRO_BASE + k] == 0);          /* reserved bytes */
+    TEST(area[MACRO_BASE + 10] == 0x04 &&
+         area[MACRO_BASE + 11] == 0xb0);           /* a down */
+    TEST(area[MACRO_BASE + 12] == MIN_DELAY &&
+         area[MACRO_BASE + 13] == 0 &&
+         area[MACRO_BASE + 14] == 0 &&
+         area[MACRO_BASE + 15] == 0x50 &&
+         area[MACRO_BASE + 16] == 0 &&
+         area[MACRO_BASE + 17] == 0);             /* delay */
+    TEST(area[MACRO_BASE + 18] == 0x04 &&
+         area[MACRO_BASE + 19] == 0x30);          /* a up */
     TEST(area[AREA - 2] == 0xaa && area[AREA - 1] == 0x55);
 
     /* empty macro */
