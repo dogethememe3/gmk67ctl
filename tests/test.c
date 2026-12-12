@@ -1016,6 +1016,24 @@ static void test_parse_perkey_args(void)
     TEST(parse_perkey_args(3, j, &o) == 1);
     char *k[] = { "per-key", "-k", "a,=red" };
     TEST(parse_perkey_args(3, k, &o) == 1);
+
+    /* the '-' key is a valid key name even though its token starts
+     * with '-': it contains '=', so it is a token, not an option */
+    const int im = key_index("-");
+    memset(&o, 0, sizeof o);
+    char *l[] = { "per-key", "-k", "-=red" };
+    TEST(parse_perkey_args(3, l, &o) == 0);
+    TEST(o.new_keys == 1);
+    TEST(o.have[im]);
+    TEST(o.colors[im][0] == 255 && o.colors[im][1] == 0 &&
+         o.colors[im][2] == 0);
+
+    /* a real option still ends the token list */
+    memset(&o, 0, sizeof o);
+    char *m[] = { "per-key", "-k", "a=red", "-b", "5" };
+    TEST(parse_perkey_args(5, m, &o) == 0);
+    TEST(o.new_keys == 1);
+    TEST(o.have[ia] && o.have_bright && o.brightness == 5);
 }
 
 static void test_parse_remap_args(void)

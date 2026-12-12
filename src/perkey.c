@@ -83,7 +83,11 @@ static int parse_perkey_args(int argc, char **argv, struct perkey_opts *o)
              * a color separator (R,G,B). */
             i++;
             int got = 0;
-            while (i < argc && argv[i][0] != '-') {
+            /* keep reading tokens while the argument is not option-like:
+             * option forms never contain '=', so the '-' key's token
+             * ("-=red") is still recognized; a bare option (-b, --all)
+             * ends the list */
+            while (i < argc && (argv[i][0] != '-' || strchr(argv[i], '='))) {
                 char buf[1024];
                 snprintf(buf, sizeof buf, "%s", argv[i]);
                 char *save = NULL;
