@@ -1077,6 +1077,13 @@ static void test_parse_perkey_args(void)
     TEST(parse_perkey_args(5, m, &o) == 0);
     TEST(o.new_keys == 1);
     TEST(o.have[ia] && o.have_bright && o.brightness == 5);
+
+    /* an over-long -k argument is an error, not a silent truncation */
+    char big[1100];
+    snprintf(big, sizeof big, "a=red%*s", 1019, "");
+    TEST(strlen(big) == 1024);
+    char *n[] = { "per-key", "-k", big };
+    TEST(parse_perkey_args(3, n, &o) == 1);
 }
 
 static void test_parse_remap_args(void)

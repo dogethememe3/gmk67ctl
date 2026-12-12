@@ -89,7 +89,12 @@ static int parse_perkey_args(int argc, char **argv, struct perkey_opts *o)
              * ends the list */
             while (i < argc && (argv[i][0] != '-' || strchr(argv[i], '='))) {
                 char buf[1024];
-                snprintf(buf, sizeof buf, "%s", argv[i]);
+                int len = snprintf(buf, sizeof buf, "%s", argv[i]);
+                if (len < 0 || len >= (int)sizeof buf) {
+                    err("per-key token list too long (max %d characters)\n",
+                        (int)sizeof buf - 1);
+                    return 1;
+                }
                 char *save = NULL;
                 for (char *tok = strtok_r(buf, " \t", &save); tok;
                      tok = strtok_r(NULL, " \t", &save)) {
