@@ -120,7 +120,10 @@ static void macro_help(void)
         "\n"
         "  Slots are assigned 0..n-1 in order; replaces all macros.\n"
         "  Bind a key afterwards with: gmk67ctl remap -l top "
-        "-k <key>=macro:<slot>\n");
+        "-k <key>=macro:<slot>\n"
+        "  Modifier tokens ({CTRL} {SHIFT} {ALT} {WIN}) are tapped\n"
+        "  alone: held combinations such as Ctrl+C cannot be\n"
+        "  written.\n");
 }
 
 static void reset_help(void)
