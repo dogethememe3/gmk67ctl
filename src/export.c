@@ -44,8 +44,12 @@ int export_state(const char *path)
             fputs(buf, f) == (int)-1)
             goto fail;
     }
-    if (fclose(f) != 0)
-        goto fail;
+    /* fclose closes the only reference to f: the failure path below
+     * must not close it again (double fclose is undefined behavior) */
+    if (fclose(f) != 0) {
+        err("cannot write %s: %s\n", path, strerror(errno));
+        return 1;
+    }
     say("export: %s (config, effect, per-key; remap and macros are "
         "keyboard-only)\n", path);
     return 0;
