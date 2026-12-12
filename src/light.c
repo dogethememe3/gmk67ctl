@@ -66,9 +66,6 @@ static int parse_light_args(int argc, char **argv, struct light_opts *o)
             if (parse_color(v, ls.rgb))
                 return 1;
             have_color = 1;
-            /* an explicit color wins over -r (and over the saved
-             * random flag): -c means a solid color */
-            ls.random = 0;
             set_r = 1;
             snprintf(cli_color, sizeof cli_color, "%s", v);
         } else if (is_opt(argv[i], "-r", "--random")) {
@@ -117,6 +114,10 @@ static int parse_light_args(int argc, char **argv, struct light_opts *o)
         }
         i++;
     }
+    /* an explicit color wins over -r (and over the saved random flag),
+     * regardless of option order: -c means a solid color */
+    if (have_color)
+        ls.random = 0;
     o->ls = ls;
     o->set_e = set_e;
     o->have_color = have_color;

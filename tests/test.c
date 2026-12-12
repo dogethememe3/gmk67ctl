@@ -962,6 +962,15 @@ static void test_parse_light_args(void)
     TEST(parse_light_args(3, i2, &o) == 1);
     char *j[] = { "light", "-c", "nope" };
     TEST(parse_light_args(3, j, &o) == 1);
+
+    /* -c wins over -r regardless of order: a color means solid */
+    memset(&o, 0, sizeof o);
+    char *k[] = { "light", "-c", "red", "-r" };
+    TEST(parse_light_args(4, k, &o) == 0);
+    TEST(o.ls.random == 0);
+    char *l[] = { "light", "-r", "-c", "red" };
+    TEST(parse_light_args(4, l, &o) == 0);
+    TEST(o.ls.random == 0);
 }
 
 static void test_parse_perkey_args(void)
