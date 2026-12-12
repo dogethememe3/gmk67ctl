@@ -595,6 +595,30 @@ static void test_config_save(void)
     TEST(config_save(&s) == 0);
     TEST(state_read("config", buf, sizeof buf) >= 0);
     TEST(strstr(buf, "effect = breath\n") != NULL);
+
+    /* random is saved as given (0 clears a previously saved 1), and
+     * duplicate lines for a saved key are removed */
+    f = fopen(STATE_DIR "/gmk67ctl/config", "w");
+    if (f) {
+        fprintf(f, "random = 1\nrandom = 1\neffect = static\n");
+        fclose(f);
+    }
+    s = (struct config){ 0 };
+    s.have_random = 1;
+    s.random = 0;
+    TEST(config_save(&s) == 1);
+    TEST(state_read("config", buf, sizeof buf) >= 0);
+    TEST(strstr(buf, "random = 0\n") != NULL);
+    TEST(strstr(buf, "random = 1") == NULL);
+    TEST(strstr(buf, "effect = static\n") != NULL);
+
+    /* --save with -c records random = 0 alongside the color */
+    unlink(STATE_DIR "/gmk67ctl/config");
+    struct light_state ls = LIGHT_FACTORY;
+    TEST(save_cli_config("", "red", 0, 1, 0, 0, 0, 0, &ls) == 2);
+    TEST(state_read("config", buf, sizeof buf) >= 0);
+    TEST(strstr(buf, "color = red\n") != NULL);
+    TEST(strstr(buf, "random = 0\n") != NULL);
 }
 
 static void test_export_import(void)

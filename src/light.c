@@ -190,8 +190,12 @@ static int save_cli_config(const char *cli_effect, const char *cli_color,
         s.have_color = 1;
         snprintf(s.color_str, sizeof s.color_str, "%s", cli_color);
     }
-    /* -c overrides -r, so saving random only makes sense without -c */
-    if (set_random && !have_color) {
+    /* -c means a solid color: record random = 0 so a previously saved
+     * random = 1 is cleared; -r records random = 1 */
+    if (have_color) {
+        s.have_random = 1;
+        s.random = 0;
+    } else if (set_random) {
         s.have_random = 1;
         s.random = 1;
     }

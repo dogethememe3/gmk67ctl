@@ -155,8 +155,8 @@ static const char *line_key(const char *line, size_t *klen)
 
 /* Save the set keys to the config file. Lines for keys that are not saved
  * (including comments) are preserved; existing lines for saved keys are
- * replaced, new keys are appended. Returns the number of keys written, or
- * -1 on failure. */
+ * replaced (later duplicate lines for the same key are removed), new keys
+ * are appended. Returns the number of keys written, or -1 on failure. */
 int config_save(const struct config *cfg)
 {
     struct kv {
@@ -166,7 +166,7 @@ int config_save(const struct config *cfg)
     };
     struct kv kv[6] = { 0 };
     int nkv = 0;
-    char b[32], s[32], d[32];
+    char b[32], s[32], d[32], r[32];
 
     if (cfg->have_effect) {
         kv[nkv].key = "effect";
@@ -179,8 +179,9 @@ int config_save(const struct config *cfg)
         nkv++;
     }
     if (cfg->have_random) {
+        snprintf(r, sizeof r, "%d", cfg->random ? 1 : 0);
         kv[nkv].key = "random";
-        kv[nkv].value = "1";
+        kv[nkv].value = r;
         nkv++;
     }
     if (cfg->have_brightness) {
@@ -214,21 +215,28 @@ int config_save(const struct config *cfg)
         while (fgets(line, sizeof line, f)) {
             size_t klen;
             const char *key = line_key(line, &klen);
-            int replaced = 0;
+            int replaced = 0, dropped = 0;
             if (key)
                 for (int k = 0; k < nkv; k++)
-                    if (!kv[k].done && klen == strlen(kv[k].key) &&
+                    if (klen == strlen(kv[k].key) &&
                         !strncmp(key, kv[k].key, klen)) {
-                        kv[k].done = 1;
-                        int w = snprintf(content + pos, sizeof content - pos,
-                                         "%s = %s\n", kv[k].key, kv[k].value);
-                        if (w < 0 || (size_t)w >= sizeof content - (size_t)pos)
-                            goto too_big;
-                        pos += w;
-                        replaced = 1;
+                        if (kv[k].done)
+                            dropped = 1; /* duplicate of a saved key */
+                        else {
+                            kv[k].done = 1;
+                            int w = snprintf(content + pos,
+                                             sizeof content - pos,
+                                             "%s = %s\n", kv[k].key,
+                                             kv[k].value);
+                            if (w < 0 ||
+                                (size_t)w >= sizeof content - (size_t)pos)
+                                goto too_big;
+                            pos += w;
+                            replaced = 1;
+                        }
                         break;
                     }
-            if (!replaced) {
+            if (!replaced && !dropped) {
                 int w = snprintf(content + pos, sizeof content - pos,
                                  "%s", line);
                 if (w < 0 || (size_t)w >= sizeof content - (size_t)pos)

@@ -71,7 +71,9 @@ sets direction (0\-3).
 saves the options given on this run to the config file (see
 .BR CONFIGURATION
 ); only the given options are written, the other keys are left
-untouched.
+untouched (a run with \-c also records
+.IR random = 0 ,
+since a color means a solid one).
 Any omitted option keeps the last value set by gmk67ctl (see NOTES);
 factory defaults (static, 255,255,255) apply when nothing was set yet.
 With a saved per-key state,

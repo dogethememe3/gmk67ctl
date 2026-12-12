@@ -31,7 +31,7 @@ static void light_help(void)
         "  when a per-key state is saved, without leaving per-key mode.\n"
         "  --save writes only the options given on this run to the\n"
         "  config file (~/.config/gmk67ctl/config); other keys are\n"
-        "  left untouched.\n"
+        "  left untouched (a -c run also records random = 0).\n"
         "\n"
         "  per-key:      set per-key colors and switch to per-key mode\n"
         "                (see `gmk67ctl light per-key -h`)\n");
