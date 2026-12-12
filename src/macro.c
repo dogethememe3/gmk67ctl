@@ -163,11 +163,15 @@ int send_macro(const char *texts[64], int delays[64], int nslots)
     uint8_t area[AREA];
     if (build_macro_area(area, texts, delays, nslots))
         return 1;
+    int rc = 0;
     if (hid_send((const uint8_t[]){ 0x04, 0x19 }, 2))
-        return 1;
-    if (send_pages(0x15, area))
-        return 1;
-    return hid_send((const uint8_t[]){ 0x04, 0x02 }, 2);
+        rc = 1;
+    else if (send_pages(0x15, area))
+        rc = 1;
+    /* always close the macro transaction, even when a report failed */
+    if (hid_send((const uint8_t[]){ 0x04, 0x02 }, 2))
+        rc = 1;
+    return rc;
 }
 
 /* The macro options as parsed from the command line. */

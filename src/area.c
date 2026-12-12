@@ -9,11 +9,13 @@ int send_light_page(const uint8_t page[RS])
     if (txn_begin())
         return 1;
     uint8_t hdr[] = { 0x04, 0x13, 0, 0, 0, 0, 0, 0, 1 };
-    if (hid_send(hdr, 9))
-        return 1;
-    if (hid_send(page, RS))
-        return 1;
-    return txn_end();
+    int rc = 0;
+    if (hid_send(hdr, 9) || hid_send(page, RS))
+        rc = 1;
+    /* always close the transaction, even when a report failed */
+    if (txn_end())
+        rc = 1;
+    return rc;
 }
 int send_pages(uint8_t cmd, const uint8_t area[AREA])
 {
@@ -34,9 +36,11 @@ int write_area(uint8_t cmd, uint8_t area[AREA])
     area[AREA - 1] = 0x55;
     if (txn_begin())
         return 1;
-    if (send_pages(cmd, area))
-        return 1;
-    return txn_end();
+    int rc = send_pages(cmd, area);
+    /* always close the transaction, even when a report failed */
+    if (txn_end())
+        rc = 1;
+    return rc;
 }
 
 int write_perkey_area(uint8_t area[AREA])
@@ -56,11 +60,19 @@ int read_perkey_area(uint8_t area[AREA])
     hdr[0] = 0x04;
     hdr[1] = 0xf5;
     hdr[8] = 9;
+    int rc = 0;
     if (report_set(hdr))
-        return 1;
-    usleep(30000);
-    for (int i = 0; i < 9; i++)
-        if (report_get(&area[i * RS]))
-            return 1;
-    return txn_end();
+        rc = 1;
+    else {
+        usleep(30000);
+        for (int i = 0; i < 9; i++)
+            if (report_get(&area[i * RS])) {
+                rc = 1;
+                break;
+            }
+    }
+    /* always close the transaction, even when a report failed */
+    if (txn_end())
+        rc = 1;
+    return rc;
 }
