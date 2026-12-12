@@ -49,14 +49,17 @@ int state_write(const char *name, const char *val)
     }
     /* Write to a temp file in the same directory, then rename it into
      * place: an interrupted write leaves only the temp file behind, so
-     * the previous state file is never corrupted. */
+     * the previous state file is never corrupted. mkstemp creates the
+     * file exclusively, so a predictable name cannot be pre-seeded as
+     * a symlink to make the write land somewhere else. */
     char tmp[320];
-    snprintf(tmp, sizeof tmp, "%s.tmp%d", path, (int)getpid());
-    int f = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    snprintf(tmp, sizeof tmp, "%s.tmpXXXXXX", path);
+    int f = mkstemp(tmp);
     if (f < 0) {
         err("cannot write %s: %s\n", path, strerror(errno));
         return -1;
     }
+    fchmod(f, 0644); /* mkstemp creates 0600; state files are 0644 */
     int n = (int)strlen(val);
     int w = (int)write(f, val, n);
     int c = close(f);
