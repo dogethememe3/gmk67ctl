@@ -275,6 +275,16 @@ static void test_text_to_events(void)
 
     /* unknown token fails */
     TEST(text_to_events("{FOO}", ev, &n) == -1);
+
+    /* a lone '{' is still a token error, not a literal */
+    TEST(text_to_events("{", ev, &n) == -1);
+
+    /* \{ types a literal brace (shift+[) */
+    const uint8_t brace[][2] = {
+        { 0xe1, 0xb0 }, { 0x2f, 0xb0 }, { 0x2f, 0x30 }, { 0xe1, 0x30 },
+    };
+    TEST(text_to_events("\\{", ev, &n) == 0 &&
+         events_equal(ev, n, brace, 4));
 }
 
 static void test_build_macro_area(void)
@@ -1338,6 +1348,7 @@ int main(void)
     test_parse_remap_args();
     test_send_remap_macro_slots();
     test_parse_macro_args();
+    test_cmd_full_reset();
     test_build_light_page();
     test_build_perkey_area();
     test_build_perkey_mode_page();

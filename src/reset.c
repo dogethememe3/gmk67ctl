@@ -106,18 +106,28 @@ int cmd_full_reset(const char *dev, int argc, char **argv)
     for (int i = 1; i < argc; i++)
         if (bad_opt("full-reset", argv[i]))
             return 1;
-    fd = open_keyboard(dev);
-    /* Without a keyboard the device half is skipped, but the host-side
-     * half (the saved state) still runs. A forced -d that cannot be
-     * opened stays a hard error, like every other command. */
-    if (fd < 0 && dev)
-        return 1; /* open error already printed */
+    fd = -1;
+    if (dev) {
+        /* a forced -d that cannot be opened stays a hard error, like
+         * every other command */
+        fd = open_keyboard(dev);
+        if (fd < 0)
+            return 1; /* open error already printed */
+    } else {
+        /* Without a keyboard the device half is skipped, but the
+         * host-side half (the saved state) still runs; enumerate
+         * first so a simply-absent keyboard is not reported as an
+         * error by open_keyboard. */
+        for_each_hidraw(cb_hidraw);
+        if (!g_ndevs)
+            say("full-reset: no keyboard reachable; "
+                "the keyboard itself was not reset\n");
+        else if ((fd = open_keyboard(NULL)) < 0)
+            return 1; /* open error already printed */
+    }
     if (fd >= 0) {
         if (reset_keyboard())
             return 1;
-    } else {
-        say("full-reset: no keyboard reachable; "
-            "the keyboard itself was not reset\n");
     }
     state_unlink("effect");
     state_unlink("perkey");
