@@ -11,44 +11,51 @@
 #include <unistd.h>
 #include <sys/stat.h>
 
-/* stubs for the hardware functions referenced by the included modules */
+/* Controllable HID stubs: area.c is included below, so its transaction
+ * logic (send_light_page, write_area, read_perkey_area) runs against
+ * these. The *_fail_at counters inject a failure at the Nth call
+ * (0-based) so the "close the transaction even on failure" path can be
+ * exercised; -1 means never fail. Every other test runs with the
+ * defaults (all calls succeed). */
+int hid_send_calls = 0;
+int hid_send_fail_at = -1;
+int txn_begin_calls = 0;
+int txn_end_calls = 0;
+int report_set_calls = 0;
+int report_set_fail_at = -1;
+int report_get_calls = 0;
+int report_get_fail_at = -1;
+
 int hid_send(const uint8_t payload[], int len)
 {
     (void)payload;
     (void)len;
-    return 0;
+    return (hid_send_calls++ == hid_send_fail_at) ? -1 : 0;
 }
-int send_pages(uint8_t cmd, const uint8_t area[AREA])
+int txn_begin(void) { txn_begin_calls++; return 0; }
+int txn_end(void)   { txn_end_calls++; return 0; }
+int report_set(const uint8_t r[RS])
 {
-    (void)cmd;
-    (void)area;
-    return 0;
+    (void)r;
+    return (report_set_calls++ == report_set_fail_at) ? -1 : 0;
 }
-int send_light_page(const uint8_t page[RS])
+int report_get(uint8_t r[RS])
 {
-    (void)page;
-    return 0;
-}
-int write_perkey_area(uint8_t area[AREA])
-{
-    (void)area;
-    return 0;
-}
-int write_area(uint8_t cmd, uint8_t area[AREA])
-{
-    (void)cmd;
-    (void)area;
-    return 0;
+    (void)r;
+    return (report_get_calls++ == report_get_fail_at) ? -1 : 0;
 }
 
-/* device.c and area.c are not included: stub their entry points so the
+/* device.c is not included (it reads sysfs): stub its entry points so the
  * included modules (status.c, reset.c) link; no keyboard is ever opened in
- * the tests. */
+ * the tests. open_keyboard_calls lets the full-reset test assert that no
+ * device is opened when none is found. */
 struct found_dev g_devs[16];
 int g_ndevs = 0;
+int open_keyboard_calls = 0;
 int open_keyboard(const char *forced)
 {
     (void)forced;
+    open_keyboard_calls++;
     return -1;
 }
 int open_dev(const char *path)
@@ -65,13 +72,9 @@ void cb_hidraw(const char *name, int iface)
     (void)name;
     (void)iface;
 }
-int read_perkey_area(uint8_t area[AREA])
-{
-    (void)area;
-    return 1;
-}
 
 #include "../src/data.c"
+#include "../src/area.c"
 #include "../src/macro.c"
 #include "../src/state.c"
 #include "../src/config.c"
@@ -963,15 +966,59 @@ static void test_fish_completion_commands(void)
 
 /* ---- CLI parsing (light.c / perkey.c / remap.c / macro.c) ---- */
 
+/* area.c transaction logic: the end-of-transaction report must be sent
+ * even when a report inside the transaction failed (the fix), and the
+ * happy path must open and close cleanly. */
+static void test_area_txn_failure(void)
+{
+    uint8_t page[RS] = { 0 };
+    uint8_t area[AREA] = { 0 };
+
+    /* send_light_page: a failing report still closes the transaction */
+    hid_send_calls = 0; hid_send_fail_at = 0;   /* the header report fails */
+    txn_begin_calls = 0; txn_end_calls = 0;
+    TEST(send_light_page(page) == 1);
+    TEST(txn_begin_calls == 1);
+    TEST(txn_end_calls == 1);   /* pre-fix code returned here, no txn_end */
+
+    /* happy path: opened and closed, returns 0 */
+    hid_send_calls = 0; hid_send_fail_at = -1;
+    txn_begin_calls = 0; txn_end_calls = 0;
+    TEST(send_light_page(page) == 0);
+    TEST(txn_begin_calls == 1 && txn_end_calls == 1);
+
+    /* write_area: a failing page send still closes the transaction */
+    hid_send_calls = 0; hid_send_fail_at = 4;   /* 5th of 9 pages */
+    txn_begin_calls = 0; txn_end_calls = 0;
+    TEST(write_area(0x11, area) == 1);
+    TEST(txn_end_calls == 1);
+
+    /* read_perkey_area: a failing page read still closes the transaction */
+    hid_send_calls = 0; hid_send_fail_at = -1;
+    report_get_calls = 0; report_get_fail_at = 3;
+    txn_begin_calls = 0; txn_end_calls = 0;
+    TEST(read_perkey_area(area) == 1);
+    TEST(txn_end_calls == 1);
+    report_get_fail_at = -1;
+}
+
 static void test_cmd_full_reset(void)
 {
     char *argv[] = { "full-reset" };
 
-    /* no keyboard reachable: the saved state is still removed, no error */
+    /* no keyboard reachable: enumerate, find nothing, and do NOT try to
+     * open a device (the pre-fix code called open_keyboard unconditionally,
+     * printing a false "no GMK67 found" error); the saved state is still
+     * removed and the command succeeds. */
     g_ndevs = 0;
+    open_keyboard_calls = 0;
     TEST(cmd_full_reset(NULL, 1, argv) == 0);
-    /* a forced device that cannot be opened is a hard error */
+    TEST(open_keyboard_calls == 0);
+    /* a forced device that cannot be opened is a hard error, and it is
+     * opened (unlike the no-device case) */
+    open_keyboard_calls = 0;
     TEST(cmd_full_reset("/dev/hidrawX", 1, argv) == 1);
+    TEST(open_keyboard_calls == 1);
 }
 
 static void test_parse_light_args(void)
@@ -1366,6 +1413,7 @@ int main(void)
     test_parse_remap_args();
     test_send_remap_macro_slots();
     test_parse_macro_args();
+    test_area_txn_failure();
     test_cmd_full_reset();
     test_build_light_page();
     test_build_perkey_area();
