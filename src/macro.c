@@ -23,6 +23,13 @@ static int text_to_events(const char *text, uint8_t ev[1024][2], int *n)
     while (T[i]) {
         unsigned char ch = T[i];
         int usage = 0, shift = 0;
+        if (ch == '\\' && T[i + 1] == '{') {
+            /* \{ types a literal brace ({ introduces a token) */
+            usage = 0x2f;
+            shift = 1;
+            i++; /* skip the '{'; the i++ at tap ends the character */
+            goto tap;
+        }
         if (ch == '{') {
             const char *c = strchr(T + i + 1, '}');
             if (c) {
@@ -72,7 +79,7 @@ static int text_to_events(const char *text, uint8_t ev[1024][2], int *n)
                 { '$', 0x21, 1 }, { '%', 0x22, 1 }, { '^', 0x23, 1 },
                 { '&', 0x24, 1 }, { '*', 0x26, 1 }, { '(', 0x27, 1 },
                 { ')', 0x27, 1 }, { '_', 0x2d, 1 }, { '+', 0x2e, 1 },
-                { '{', 0x2f, 1 }, { '}', 0x30, 1 }, { '|', 0x31, 1 },
+                { '}', 0x30, 1 }, { '|', 0x31, 1 },
                 { ':', 0x33, 1 }, { '"', 0x34, 1 }, { '~', 0x35, 1 },
                 { '<', 0x36, 1 }, { '>', 0x37, 1 }, { '?', 0x38, 1 },
             };

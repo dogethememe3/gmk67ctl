@@ -963,6 +963,17 @@ static void test_fish_completion_commands(void)
 
 /* ---- CLI parsing (light.c / perkey.c / remap.c / macro.c) ---- */
 
+static void test_cmd_full_reset(void)
+{
+    char *argv[] = { "full-reset" };
+
+    /* no keyboard reachable: the saved state is still removed, no error */
+    g_ndevs = 0;
+    TEST(cmd_full_reset(NULL, 1, argv) == 0);
+    /* a forced device that cannot be opened is a hard error */
+    TEST(cmd_full_reset("/dev/hidrawX", 1, argv) == 1);
+}
+
 static void test_parse_light_args(void)
 {
     struct light_opts o;

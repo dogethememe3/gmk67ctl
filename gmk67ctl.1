@@ -146,7 +146,8 @@ and
 print this command's option list.
 .TP
 .BI macro " [ \-k | \-\-key " key " ] [ \-t | \-\-text " 'text' " ] [ \-d | \-\-delay " ms " ] ... [ \-h | \-\-help ]
-Write text macros (letters, digits, symbols and {ENTER}, {TAB} etc. tokens).
+Write text macros (letters, digits, symbols and {ENTER}, {TAB} etc. tokens;
+a literal brace is written as \\{).
 Slots are assigned 0..n\-1 in order; this replaces all macros. Bind a slot
 with
 .BR "remap \-k key=macro:<slot>" .
