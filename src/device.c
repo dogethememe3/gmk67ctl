@@ -66,6 +66,7 @@ static int usb_iface_of(const char *hidraw_name)
 
 void for_each_hidraw(void (*cb)(const char *name, int iface))
 {
+    g_ndevs = 0; /* the list is rebuilt on every call */
     DIR *d = opendir("/sys/class/hidraw");
     if (!d)
         return;
