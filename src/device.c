@@ -83,12 +83,13 @@ void for_each_hidraw(void (*cb)(const char *name, int iface))
         target[n] = 0;
         const char *p = strrchr(target, '/');
         p = p ? p + 1 : target;
-        int bus, ven, prod, iface;
-        if (sscanf(p, "%x:%x:%x.%d", &bus, &ven, &prod, &iface) == 4 &&
-            ven == VID && prod == PID) {
-            int uif = usb_iface_of(e->d_name);
-            cb(e->d_name, uif >= 0 ? uif : iface);
-        }
+        int bus, ven, prod;
+        /* the bus-id instance is hex and not the USB interface number;
+         * report -1 (unknown) when sysfs has no answer, so the device
+         * is never mistaken for the vendor channel (interface 0) */
+        if (sscanf(p, "%x:%x:%x.%*d", &bus, &ven, &prod) == 3 &&
+            ven == VID && prod == PID)
+            cb(e->d_name, usb_iface_of(e->d_name));
     }
     closedir(d);
 }

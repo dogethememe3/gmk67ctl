@@ -1292,6 +1292,15 @@ static void test_list_devices(void)
          strcmp(out, "/dev/hidraw6  (interface 1)\n"
                      "/dev/hidraw5  (interface 0, vendor channel)  GMK67\n") == 0);
 
+    /* an interface number that could not be read is "unknown" and
+     * never mistaken for the vendor channel (interface 0) */
+    g_ndevs = 1;
+    snprintf(g_devs[0].path, sizeof g_devs[0].path, "/dev/hidraw7");
+    g_devs[0].iface = -1;
+    g_devs[0].product[0] = 0;
+    TEST(capture_list_devices(out, sizeof out) > 0 &&
+         strcmp(out, "/dev/hidraw7  (interface unknown)\n") == 0);
+
     g_ndevs = 0;
 }
 

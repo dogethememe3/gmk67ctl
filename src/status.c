@@ -12,10 +12,16 @@ void list_devices(void)
         say("no GMK67 devices found\n");
         return;
     }
-    for (int i = 0; i < g_ndevs; i++)
-        say("%s  (interface %d%s)%s%s\n", g_devs[i].path, g_devs[i].iface,
-            g_devs[i].iface == 0 ? ", vendor channel" : "",
-            g_devs[i].product[0] ? "  " : "", g_devs[i].product);
+    for (int i = 0; i < g_ndevs; i++) {
+        if (g_devs[i].iface < 0)
+            say("%s  (interface unknown)%s%s\n", g_devs[i].path,
+                g_devs[i].product[0] ? "  " : "", g_devs[i].product);
+        else
+            say("%s  (interface %d%s)%s%s\n", g_devs[i].path,
+                g_devs[i].iface,
+                g_devs[i].iface == 0 ? ", vendor channel" : "",
+                g_devs[i].product[0] ? "  " : "", g_devs[i].product);
+    }
 }
 
 void list_keys(void)
