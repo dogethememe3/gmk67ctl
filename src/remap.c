@@ -46,8 +46,10 @@ int send_remap(int fn_layer, const char *pairs[], int np)
         if (!strncasecmp(target, "macro:", 6)) {
             char *end;
             long slot = strtol(target + 6, &end, 10);
-            if (end == target + 6 || *end != 0 || slot < 0 || slot > 199) {
-                err("macro slot out of range (0-199)\n");
+            /* macro only creates slots 0..63 (see parse_macro_args);
+             * higher slots would bind to an always-zero offset */
+            if (end == target + 6 || *end != 0 || slot < 0 || slot > 63) {
+                err("macro slot out of range (0-63)\n");
                 return 1;
             }
             fill_table(table, idx, 6, 0, (uint8_t)slot);

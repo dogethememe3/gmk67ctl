@@ -1060,6 +1060,20 @@ static void test_parse_remap_args(void)
     TEST(parse_remap_args(3, e, &o) == 1);
 }
 
+/* macro:<slot> must stay within the slots `macro` can create (0..63):
+ * higher slots would bind to an always-zero offset (garbage body). */
+static void test_send_remap_macro_slots(void)
+{
+    const char *ok[] = { "a=macro:63" };
+    const char *hi[] = { "a=macro:64" };
+    const char *old[] = { "a=macro:199" };
+    const char *neg[] = { "a=macro:-1" };
+    TEST(send_remap(0, ok, 1) == 0);
+    TEST(send_remap(0, hi, 1) == 1);
+    TEST(send_remap(0, old, 1) == 1);
+    TEST(send_remap(0, neg, 1) == 1);
+}
+
 static void test_parse_macro_args(void)
 {
     struct macro_opts o;
@@ -1280,6 +1294,7 @@ int main(void)
     test_parse_light_args();
     test_parse_perkey_args();
     test_parse_remap_args();
+    test_send_remap_macro_slots();
     test_parse_macro_args();
     test_build_light_page();
     test_build_perkey_area();
